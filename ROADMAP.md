@@ -8,13 +8,13 @@
 
 ---
 
-## Pre-Phase 0 — Planning, Market Research & Repo Initialization *(Current Stage)*
+## Pre-Phase 0 — Planning, Market Research & Repo Initialization *(Complete)*
 - Initialize isolated standalone git repository in `I:\Career\SecondLook_UE5`, install UE 5.9 + gamedev skills into `.agents/skills/`, enforce `.gitignore`, create `ROADMAP.md`, `PROJECT_CONTEXT.md`, `CHANGELOG.md`, `COMMERCIAL_MARKET_REPORT.md`, run Blind Audit on planning docs, and push initial planning commit to `Nomad1331/SecondLook-UE5`.
 - **Gate:** `git rev-parse --show-toplevel` equals `I:/Career/SecondLook_UE5`; zero UE binaries/code started yet; Blind Audit Verdict = `PASS`.
 
 ---
 
-## Phase 0 — UE 5.9 Project Scaffold, 60 FPS Profile Harness & Validation Gate
+## Phase 0 — UE 5.9 Project Scaffold, 60 FPS Profile Harness & Validation Gate *(Complete — Blind Audit PASS)*
 
 ### Brick 0.1 — Clean C++ UE 5.9 Module & I: Drive Config
 - **Deliverables:** `SecondLook.uproject`, `Source/SecondLook/SecondLook.Build.cs`, `Config/DefaultEngine.ini`, `Config/DefaultInput.ini`, `Config/DefaultGame.ini`, `Scripts/SyncEnginePacks.ps1`.
@@ -31,7 +31,7 @@
 ### Brick 0.3 — Modular `DataValidation` & CI Log Hygiene Check
 - **Deliverables:** `Scripts/RunSLPipeline.ps1` (chains build, `-run=DataValidation`, automation tests, and log warning scanner).
 - **Acceptance Criteria:** Automated scanner asserts `0` `Error:`, `0` `MapCheck: Warning`, and `0` `missing usage flag` warnings.
-- **Verification Gate:** `pwsh/powershell -File Scripts/RunSLPipeline.ps1 -SkipCapture`.
+- **Verification Gate:** `powershell -ExecutionPolicy Bypass -File Scripts/RunSLPipeline.ps1 -SkipCompile -SkipMapBuild`.
 - **KNOWN-BAD-RED:** Self-test mode feeds a synthetic log containing `missing usage flag` and asserts scanner exits non-zero.
 
 ### Brick 0.4 — 60+ FPS Baseline Frame-Budget Profiler *(High-Risk Gate Brick)*

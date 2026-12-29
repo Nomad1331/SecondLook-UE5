@@ -1,0 +1,97 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Character.h"
+#include "InputActionValue.h"
+#include "SLPlayerCharacter.generated.h"
+
+class UCameraComponent;
+class USpotLightComponent;
+class UInputMappingContext;
+class UInputAction;
+
+/** First-person investigator pawn with natural Unrecord eye-view & single-caster flashlight. */
+UCLASS()
+class SECONDLOOK_API ASLPlayerCharacter : public ACharacter
+{
+	GENERATED_BODY()
+
+public:
+	ASLPlayerCharacter();
+
+	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaTime) override;
+	virtual void PawnClientRestart() override;
+	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "SecondLook|Camera")
+	TObjectPtr<UCameraComponent> EyeCamera;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "SecondLook|Light")
+	TObjectPtr<USpotLightComponent> Flashlight;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "SecondLook|Input")
+	TObjectPtr<UInputMappingContext> DefaultMappingContext;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "SecondLook|Input")
+	TObjectPtr<UInputAction> MoveAction;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "SecondLook|Input")
+	TObjectPtr<UInputAction> LookAction;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "SecondLook|Input")
+	TObjectPtr<UInputAction> SprintAction;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "SecondLook|Input")
+	TObjectPtr<UInputAction> CrouchAction;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "SecondLook|Input")
+	TObjectPtr<UInputAction> FlashlightAction;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "SecondLook|Input")
+	TObjectPtr<UInputAction> InteractAction;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "SecondLook|Input")
+	TObjectPtr<UInputAction> PauseAction;
+
+	UPROPERTY(BlueprintReadOnly, Category = "SecondLook|State")
+	bool bFlashlightOn = true;
+
+	UPROPERTY(BlueprintReadOnly, Category = "SecondLook|State")
+	bool bIsCrouchedStealth = false;
+
+	UPROPERTY(BlueprintReadOnly, Category = "SecondLook|State")
+	bool bIsSprinting = false;
+
+	UPROPERTY(BlueprintReadOnly, Category = "SecondLook|State")
+	bool bEvidenceCamRaised = false;
+
+	UFUNCTION(BlueprintCallable, Category = "SecondLook|Actions")
+	void ToggleFlashlight();
+
+	UFUNCTION(BlueprintCallable, Category = "SecondLook|Actions")
+	void ToggleCrouchStealth();
+
+	UFUNCTION(BlueprintCallable, Category = "SecondLook|Actions")
+	void StartSprint();
+
+	UFUNCTION(BlueprintCallable, Category = "SecondLook|Actions")
+	void StopSprint();
+
+	UFUNCTION(BlueprintCallable, Category = "SecondLook|Actions")
+	void SetEvidenceCamRaised(bool bRaised);
+
+	UFUNCTION(BlueprintCallable, Category = "SecondLook|Actions")
+	void TogglePauseMenu();
+
+	UFUNCTION(BlueprintPure, Category = "SecondLook|State")
+	bool IsGameplayInputBlocked() const;
+
+protected:
+	void MoveInput(const FInputActionValue& Value);
+	void LookInput(const FInputActionValue& Value);
+	void OnRaiseCamPressed();
+	void OnRaiseCamReleased();
+
+	void MoveAxis(float Forward, float Right);
+};

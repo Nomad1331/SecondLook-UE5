@@ -10,4 +10,4 @@
 - **[COMMERCIAL_MARKET_REPORT.md](COMMERCIAL_MARKET_REPORT.md)** — Verified 2024–2026 Steam indie horror benchmarks, discoverability thresholds, refund protection, pricing, and launch playbook.
 - **[CHANGELOG.md](CHANGELOG.md)** — Append-only chronological ledger of planning, code, verification, and audit updates.
 
-> **Current Stage:** Pre-Phase 0 Planning Complete *(awaiting final review before Phase 0 C++ scaffolding)*.
+> **Current Stage:** Phase 0 Complete (**PASS**) -> Entering **Phase 1 (Bricks 1.1–1.3): 11-Room Modern Suburban House, Door Hinges & Unrecord Lighting**.

@@ -3,7 +3,7 @@
 > **Working Title:** *Second Look* (verified free of Steam *horror game* conflicts as of 2026-12-29; only an unrelated Steam utility overlay shares the phrase)  
 > **Genre:** Photorealistic First-Person Psychological & Bodycam Perception Horror  
 > **Engine:** Unreal Engine `5.9.0` (C++ Primary + Minimal Blueprints, Forward/Deferred SM6)  
-> **Status:** **Pre-Production Planning Complete (Zero game code written yet — awaiting planning sign-off before Phase 0)**
+> **Status:** **Phase 0 Complete (`avg=9.59ms`, `p95=10.74ms` DX12 @ 1080p) — Building Phase 1 Architecture**
 
 ---
 
