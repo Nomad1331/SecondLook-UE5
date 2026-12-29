@@ -1,0 +1,264 @@
+{
+  "schema_version": 1,
+  "capsule_radius_cm": 30.0,
+  "min_door_width_cm": 110.0,
+  "min_door_height_cm": 230.0,
+  "story_height_cm": 320.0,
+  "room_clear_height_cm": 300.0,
+  "wall_thickness_cm": 20.0,
+  "rooms": [
+    {
+      "id": "Foyer",
+      "level": "Ground",
+      "min": [-600, -550, 0],
+      "max": [-100, -100, 300]
+    },
+    {
+      "id": "LivingRoom",
+      "level": "Ground",
+      "min": [-600, -100, 0],
+      "max": [-100, 550, 300]
+    },
+    {
+      "id": "HallwayA",
+      "level": "Ground",
+      "min": [-100, -550, 0],
+      "max": [480, 250, 300]
+    },
+    {
+      "id": "Dining",
+      "level": "Ground",
+      "min": [-100, 250, 0],
+      "max": [300, 550, 300]
+    },
+    {
+      "id": "Kitchen",
+      "level": "Ground",
+      "min": [300, 120, 0],
+      "max": [660, 550, 300]
+    },
+    {
+      "id": "Closet",
+      "level": "Upper",
+      "min": [-600, -550, 320],
+      "max": [-100, -100, 620]
+    },
+    {
+      "id": "MasterBedroom",
+      "level": "Upper",
+      "min": [-600, -100, 320],
+      "max": [-100, 550, 620]
+    },
+    {
+      "id": "HallwayB",
+      "level": "Upper",
+      "min": [-100, -550, 320],
+      "max": [480, 280, 620]
+    },
+    {
+      "id": "Study",
+      "level": "Upper",
+      "min": [180, -550, 320],
+      "max": [480, 100, 620]
+    },
+    {
+      "id": "Bathroom",
+      "level": "Upper",
+      "min": [180, 280, 320],
+      "max": [660, 550, 620]
+    },
+    {
+      "id": "FloodedBasement",
+      "level": "Basement",
+      "min": [-600, -550, -300],
+      "max": [660, 550, -20]
+    }
+  ],
+  "connections": [
+    {
+      "id": "D_Foyer_Living",
+      "room_a": "Foyer",
+      "room_b": "LivingRoom",
+      "center": [-350, -100, 0],
+      "axis": "X",
+      "width_cm": 120.0,
+      "height_cm": 230.0,
+      "door_type": "Hinged",
+      "locked": false
+    },
+    {
+      "id": "D_Foyer_HallA",
+      "room_a": "Foyer",
+      "room_b": "HallwayA",
+      "center": [-100, -320, 0],
+      "axis": "Y",
+      "width_cm": 120.0,
+      "height_cm": 230.0,
+      "door_type": "Hinged",
+      "locked": false
+    },
+    {
+      "id": "D_Living_HallA",
+      "room_a": "LivingRoom",
+      "room_b": "HallwayA",
+      "center": [-100, 120, 0],
+      "axis": "Y",
+      "width_cm": 120.0,
+      "height_cm": 230.0,
+      "door_type": "Hinged",
+      "locked": false
+    },
+    {
+      "id": "A_Living_Dining",
+      "room_a": "LivingRoom",
+      "room_b": "Dining",
+      "center": [-100, 400, 0],
+      "axis": "Y",
+      "width_cm": 140.0,
+      "height_cm": 250.0,
+      "door_type": "Arch",
+      "locked": false
+    },
+    {
+      "id": "A_HallA_Dining",
+      "room_a": "HallwayA",
+      "room_b": "Dining",
+      "center": [10, 250, 0],
+      "axis": "X",
+      "width_cm": 120.0,
+      "height_cm": 250.0,
+      "door_type": "Arch",
+      "locked": false
+    },
+    {
+      "id": "A_Dining_Kitchen",
+      "room_a": "Dining",
+      "room_b": "Kitchen",
+      "center": [300, 400, 0],
+      "axis": "Y",
+      "width_cm": 140.0,
+      "height_cm": 250.0,
+      "door_type": "Arch",
+      "locked": false
+    },
+    {
+      "id": "D_HallA_Kitchen",
+      "room_a": "HallwayA",
+      "room_b": "Kitchen",
+      "center": [390, 120, 0],
+      "axis": "X",
+      "width_cm": 120.0,
+      "height_cm": 230.0,
+      "door_type": "Hinged",
+      "locked": false
+    },
+    {
+      "id": "D_HallA_Basement",
+      "room_a": "HallwayA",
+      "room_b": "FloodedBasement",
+      "center": [210, -260, 0],
+      "axis": "X",
+      "width_cm": 120.0,
+      "height_cm": 230.0,
+      "door_type": "StairDoor",
+      "locked": false
+    },
+    {
+      "id": "S_HallA_HallB",
+      "room_a": "HallwayA",
+      "room_b": "HallwayB",
+      "center": [570, -360, 0],
+      "axis": "Y",
+      "width_cm": 180.0,
+      "height_cm": 280.0,
+      "door_type": "Stairs",
+      "locked": false
+    },
+    {
+      "id": "D_HallB_Closet",
+      "room_a": "HallwayB",
+      "room_b": "Closet",
+      "center": [-100, -320, 320],
+      "axis": "Y",
+      "width_cm": 120.0,
+      "height_cm": 230.0,
+      "door_type": "ClosetSlatted",
+      "locked": false
+    },
+    {
+      "id": "D_Closet_Master",
+      "room_a": "Closet",
+      "room_b": "MasterBedroom",
+      "center": [-350, -100, 320],
+      "axis": "X",
+      "width_cm": 120.0,
+      "height_cm": 230.0,
+      "door_type": "ClosetSlatted",
+      "locked": false
+    },
+    {
+      "id": "D_HallB_Master",
+      "room_a": "HallwayB",
+      "room_b": "MasterBedroom",
+      "center": [-100, 160, 320],
+      "axis": "Y",
+      "width_cm": 120.0,
+      "height_cm": 230.0,
+      "door_type": "Hinged",
+      "locked": false
+    },
+    {
+      "id": "D_HallB_Study",
+      "room_a": "HallwayB",
+      "room_b": "Study",
+      "center": [180, -240, 320],
+      "axis": "Y",
+      "width_cm": 120.0,
+      "height_cm": 230.0,
+      "door_type": "Hinged",
+      "locked": false
+    },
+    {
+      "id": "D_Landing_Study",
+      "room_a": "HallwayB",
+      "room_b": "Study",
+      "center": [330, 100, 320],
+      "axis": "X",
+      "width_cm": 120.0,
+      "height_cm": 230.0,
+      "door_type": "Hinged",
+      "locked": false
+    },
+    {
+      "id": "D_HallB_Bathroom",
+      "room_a": "HallwayB",
+      "room_b": "Bathroom",
+      "center": [360, 280, 320],
+      "axis": "X",
+      "width_cm": 120.0,
+      "height_cm": 230.0,
+      "door_type": "Hinged",
+      "locked": false
+    }
+  ],
+  "stairs": [
+    {
+      "id": "MainStairs_Up",
+      "from_z": 0.0,
+      "to_z": 320.0,
+      "x_min": 480.0,
+      "x_max": 660.0,
+      "y_start": -360.0,
+      "y_end": 100.0
+    },
+    {
+      "id": "BasementStairs_Down",
+      "from_z": 0.0,
+      "to_z": -300.0,
+      "x_min": 120.0,
+      "x_max": 300.0,
+      "y_start": -240.0,
+      "y_end": 200.0
+    }
+  ]
+}

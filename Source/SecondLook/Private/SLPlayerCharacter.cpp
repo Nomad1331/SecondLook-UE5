@@ -1,4 +1,5 @@
 #include "SLPlayerCharacter.h"
+#include "SLDoorActor.h"
 #include "SLGameMode.h"
 
 #include "Camera/CameraComponent.h"
@@ -81,10 +82,12 @@ void ASLPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 		}
 		if (CrouchAction) EIC->BindAction(CrouchAction, ETriggerEvent::Started, this, &ASLPlayerCharacter::ToggleCrouchStealth);
 		if (FlashlightAction) EIC->BindAction(FlashlightAction, ETriggerEvent::Started, this, &ASLPlayerCharacter::ToggleFlashlight);
+		if (InteractAction) EIC->BindAction(InteractAction, ETriggerEvent::Started, this, &ASLPlayerCharacter::TriggerInteract);
 		if (PauseAction) EIC->BindAction(PauseAction, ETriggerEvent::Started, this, &ASLPlayerCharacter::TogglePauseMenu);
 	}
 
 	PlayerInputComponent->BindKey(EKeys::F, IE_Pressed, this, &ASLPlayerCharacter::ToggleFlashlight);
+	PlayerInputComponent->BindKey(EKeys::E, IE_Pressed, this, &ASLPlayerCharacter::TriggerInteract);
 	PlayerInputComponent->BindKey(EKeys::C, IE_Pressed, this, &ASLPlayerCharacter::ToggleCrouchStealth);
 	PlayerInputComponent->BindKey(EKeys::LeftControl, IE_Pressed, this, &ASLPlayerCharacter::ToggleCrouchStealth);
 	PlayerInputComponent->BindKey(EKeys::LeftShift, IE_Pressed, this, &ASLPlayerCharacter::StartSprint);
@@ -230,5 +233,30 @@ void ASLPlayerCharacter::TogglePauseMenu()
 			bEvidenceCamRaised = false;
 		}
 		GM->SetPauseMenuOpen(!GM->bPauseMenuOpen);
+	}
+}
+
+ASLDoorActor* ASLPlayerCharacter::FindFocusedDoor(float ReachCm) const
+{
+	if (!EyeCamera || !GetWorld()) return nullptr;
+	const FVector Start = EyeCamera->GetComponentLocation();
+	const FVector End = Start + EyeCamera->GetForwardVector() * FMath::Max(60.0f, ReachCm);
+
+	FHitResult Hit;
+	FCollisionQueryParams Params;
+	Params.AddIgnoredActor(this);
+	if (GetWorld()->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, Params))
+	{
+		return Cast<ASLDoorActor>(Hit.GetActor());
+	}
+	return nullptr;
+}
+
+void ASLPlayerCharacter::TriggerInteract()
+{
+	if (IsGameplayInputBlocked()) return;
+	if (ASLDoorActor* Door = FindFocusedDoor(240.0f))
+	{
+		Door->ToggleDoor();
 	}
 }

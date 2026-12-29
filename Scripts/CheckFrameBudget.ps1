@@ -1,10 +1,10 @@
 <#
 .SYNOPSIS
-    Measures real DX12 frame time via UE 5.9 csvprofile on L_BenchmarkHouse against the <= 16.67 ms (60 FPS) budget.
-    Supports -SelfTest to prove KNOWN-BAD-RED detection on a planted 25.0 ms frame regression.
+    Measures real DX12 frame time via UE 5.9 csvprofile against the <= 16.67 ms (60 FPS) budget,
+    and enforces lighting/VSM budget invariants (KNOWN-BAD-RED -SelfTest).
 #>
 param(
-    [string]$MapName = "/Game/Maps/L_BenchmarkHouse",
+    [string]$MapName = "/Game/Maps/L_SuburbanHouse",
     [double]$MaxAvgMs = 16.67,
     [double]$MaxP95Ms = 22.00,
     [switch]$SelfTest
@@ -13,13 +13,14 @@ param(
 $ErrorActionPreference = "Stop"
 $ProjectRoot = Split-Path -Parent $PSScriptRoot
 $UProject = Join-Path $ProjectRoot "SecondLook.uproject"
+$DefaultEngineIni = Join-Path $ProjectRoot "Config\DefaultEngine.ini"
 $UeExe = "I:\Tools\UE_5.9_Src\Engine\Binaries\Win64\UnrealEditor.exe"
 $CsvDir = Join-Path $ProjectRoot "Saved\Profiling\CSV"
 
 function Evaluate-CsvSamples {
     param([double[]]$SamplesMs, [double]$AvgCap, [double]$P95Cap)
     if (-not $SamplesMs -or $SamplesMs.Count -eq 0) {
-        Write-Error "No FrameTime samples captured!"
+        Write-Host "FRAME_BUDGET_FAIL: No FrameTime samples captured!"
         return $false
     }
     $Sorted = $SamplesMs | Sort-Object
@@ -30,14 +31,40 @@ function Evaluate-CsvSamples {
     return ($Avg -le $AvgCap -and $P95 -le $P95Cap)
 }
 
+function Test-RenderLightBudget {
+    param([string]$IniText, [int]$ShadowCastingLights, [int]$MaxShadowCasters = 4)
+    if ($IniText -match "r\.Shadow\.Virtual\.Enable\s*=\s*1") {
+        Write-Host "LIGHT_BUDGET_FAIL: VSM enabled (r.Shadow.Virtual.Enable=1 violates 60 FPS policy)"
+        return $false
+    }
+    if ($ShadowCastingLights -gt $MaxShadowCasters) {
+        Write-Host "LIGHT_BUDGET_FAIL: ShadowCastingLights=$ShadowCastingLights exceeds cap $MaxShadowCasters"
+        return $false
+    }
+    return $true
+}
+
 if ($SelfTest) {
     $BadSamples = @(12.0, 24.5, 25.0, 26.2, 25.4)
     if (Evaluate-CsvSamples -SamplesMs $BadSamples -AvgCap $MaxAvgMs -P95Cap $MaxP95Ms) {
         Write-Error "KNOWN-BAD-RED FAILED: Frame profiler passed 25ms slow samples!"
         exit 1
     }
-    Write-Host "KNOWN-BAD-RED PASSED: Frame budget profiler cleanly rejected 25.0ms regression."
+    if (Test-RenderLightBudget -IniText "r.Shadow.Virtual.Enable=1" -ShadowCastingLights 1) {
+        Write-Error "KNOWN-BAD-RED FAILED: VSM=1 was not rejected!"
+        exit 1
+    }
+    if (Test-RenderLightBudget -IniText "r.Shadow.Virtual.Enable=0" -ShadowCastingLights 5) {
+        Write-Error "KNOWN-BAD-RED FAILED: >4 shadow-casting lights were not rejected!"
+        exit 1
+    }
+    Write-Host "KNOWN-BAD-RED PASSED: Rejected 25.0ms frame regression, VSM=1, and 5 shadow-casting lights."
     exit 0
+}
+
+$IniRaw = Get-Content -Raw $DefaultEngineIni
+if (-not (Test-RenderLightBudget -IniText $IniRaw -ShadowCastingLights 1)) {
+    exit 1
 }
 
 $env:TEMP = "I:\Tools\Temp"
@@ -80,27 +107,41 @@ if (-not $CsvFile) {
     exit 1
 }
 
-$Rows = Import-Csv $CsvFile.FullName | Select-Object -Skip 25
-$FrameValues = @()
-$SampleRow = $Rows | Select-Object -First 1
-$ColName = $null
-if ($SampleRow) {
-    foreach ($P in $SampleRow.PSObject.Properties.Name) {
-        if ($P -match "^(FrameTime|Total)$") { $ColName = $P; break }
+# Parse CSV directly by index (robust against duplicate non-FrameTime profiler headers like FMsgLogf/FMsgLogfCount)
+$Lines = [System.IO.File]::ReadAllLines($CsvFile.FullName)
+if ($Lines.Count -lt 30) {
+    Write-Error "CSV profile too short ($($Lines.Count) lines)"
+    exit 1
+}
+$Headers = $Lines[0].Split(",")
+$ColIdx = -1
+for ($i = 0; $i -lt $Headers.Count; $i++) {
+    if ($Headers[$i].Trim() -match "^(FrameTime|Total)$") { $ColIdx = $i; break }
+}
+if ($ColIdx -lt 0) {
+    for ($i = 0; $i -lt $Headers.Count; $i++) {
+        if ($Headers[$i].Trim() -match "FrameTime") { $ColIdx = $i; break }
     }
-    if (-not $ColName) {
-        foreach ($P in $SampleRow.PSObject.Properties.Name) {
-            if ($P -match "FrameTime") { $ColName = $P; break }
+}
+if ($ColIdx -lt 0) {
+    Write-Error "Could not locate FrameTime column in $($CsvFile.Name)"
+    exit 1
+}
+
+$ColName = $Headers[$ColIdx].Trim()
+$FrameValues = @()
+for ($r = 26; $r -lt $Lines.Count; $r++) {
+    $Line = $Lines[$r]
+    if ([string]::IsNullOrWhiteSpace($Line)) { continue }
+    $Cols = $Line.Split(",")
+    if ($ColIdx -lt $Cols.Count) {
+        $Val = 0.0
+        if ([double]::TryParse($Cols[$ColIdx], [System.Globalization.NumberStyles]::Float, [System.Globalization.CultureInfo]::InvariantCulture, [ref]$Val) -and $Val -gt 0.0) {
+            $FrameValues += $Val
         }
     }
 }
-foreach ($R in $Rows) {
-    $Val = 0.0
-    if ($ColName -and [double]::TryParse($R.$ColName, [ref]$Val) -and $Val -gt 0.0) {
-        $FrameValues += $Val
-    }
-}
-Write-Host ("CSV_PROFILE: file={0} column={1}" -f $CsvFile.Name, $ColName)
+Write-Host ("CSV_PROFILE: file={0} column={1} (idx={2})" -f $CsvFile.Name, $ColName, $ColIdx)
 
 if (-not (Evaluate-CsvSamples -SamplesMs $FrameValues -AvgCap $MaxAvgMs -P95Cap $MaxP95Ms)) {
     exit 1

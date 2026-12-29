@@ -9,6 +9,7 @@ class UCameraComponent;
 class USpotLightComponent;
 class UInputMappingContext;
 class UInputAction;
+class ASLDoorActor;
 
 /** First-person investigator pawn with natural Unrecord eye-view & single-caster flashlight. */
 UCLASS()
@@ -83,6 +84,12 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category = "SecondLook|Actions")
 	void TogglePauseMenu();
+
+	UFUNCTION(BlueprintCallable, Category = "SecondLook|Actions")
+	void TriggerInteract();
+
+	UFUNCTION(BlueprintPure, Category = "SecondLook|Actions")
+	ASLDoorActor* FindFocusedDoor(float ReachCm = 240.0f) const;
 
 	UFUNCTION(BlueprintPure, Category = "SecondLook|State")
 	bool IsGameplayInputBlocked() const;

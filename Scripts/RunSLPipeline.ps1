@@ -5,6 +5,7 @@
 param(
     [switch]$SkipCompile,
     [switch]$SkipMapBuild,
+    [string]$MapScript = "BuildHouseLevel.py",
     [switch]$SelfTest
 )
 
@@ -48,7 +49,7 @@ if (-not $SkipCompile) {
 }
 
 if (-not $SkipMapBuild) {
-    & "$UeRoot\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" "$UProject" -ExecutePythonScript="$ProjectRoot\Scripts\BuildPhase0Map.py" -AllowCommandletRendering -nop4 -nosplash -unattended -abslog="$ProjectRoot\Saved\Logs\Phase0MapBuild.log"
+    & "$UeRoot\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" "$UProject" -ExecutePythonScript="$ProjectRoot\Scripts\$MapScript" -AllowCommandletRendering -nop4 -nosplash -unattended -abslog="$ProjectRoot\Saved\Logs\HouseMapBuild.log"
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 
@@ -59,7 +60,7 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 $Logs = @("$ProjectRoot\Saved\Logs\DataValidation.log", "$ProjectRoot\Saved\Logs\AutomationCore.log")
-if (Test-Path "$ProjectRoot\Saved\Logs\Phase0MapBuild.log") { $Logs += "$ProjectRoot\Saved\Logs\Phase0MapBuild.log" }
+if (Test-Path "$ProjectRoot\Saved\Logs\HouseMapBuild.log") { $Logs += "$ProjectRoot\Saved\Logs\HouseMapBuild.log" }
 
 if (-not (Test-CleanLog -Paths $Logs)) {
     exit 1
