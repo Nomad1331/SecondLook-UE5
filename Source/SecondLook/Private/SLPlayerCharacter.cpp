@@ -1,18 +1,24 @@
 #include "SLPlayerCharacter.h"
+#include "SLAudioEngine.h"
+#include "SLBodycamCameraComponent.h"
 #include "SLDoorActor.h"
 #include "SLGameMode.h"
 
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SpotLightComponent.h"
+#include "Engine/GameInstance.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
+#include "InputAction.h"
 #include "InputCoreTypes.h"
+#include "InputMappingContext.h"
 #include "Kismet/GameplayStatics.h"
+#include "Materials/MaterialInterface.h"
 
 ASLPlayerCharacter::ASLPlayerCharacter()
 {
@@ -38,6 +44,21 @@ ASLPlayerCharacter::ASLPlayerCharacter()
 	Flashlight->SetOuterConeAngle(32.0f);
 	Flashlight->SetCastShadows(true);
 	Flashlight->SetLightColor(FLinearColor(1.0f, 0.94f, 0.84f));
+
+	BodycamCamera = CreateDefaultSubobject<USLBodycamCameraComponent>(TEXT("BodycamCamera"));
+}
+
+void ASLPlayerCharacter::TryLoadDefaultEnhancedInputAssets()
+{
+	if (!DefaultMappingContext) DefaultMappingContext = LoadObject<UInputMappingContext>(nullptr, TEXT("/Game/Input/IMC_SL_Default.IMC_SL_Default"));
+	if (!MoveAction) MoveAction = LoadObject<UInputAction>(nullptr, TEXT("/Game/Input/IA_SL_Move.IA_SL_Move"));
+	if (!LookAction) LookAction = LoadObject<UInputAction>(nullptr, TEXT("/Game/Input/IA_SL_Look.IA_SL_Look"));
+	if (!SprintAction) SprintAction = LoadObject<UInputAction>(nullptr, TEXT("/Game/Input/IA_SL_Sprint.IA_SL_Sprint"));
+	if (!CrouchAction) CrouchAction = LoadObject<UInputAction>(nullptr, TEXT("/Game/Input/IA_SL_Crouch.IA_SL_Crouch"));
+	if (!FlashlightAction) FlashlightAction = LoadObject<UInputAction>(nullptr, TEXT("/Game/Input/IA_SL_Flashlight.IA_SL_Flashlight"));
+	if (!InteractAction) InteractAction = LoadObject<UInputAction>(nullptr, TEXT("/Game/Input/IA_SL_Interact.IA_SL_Interact"));
+	if (!RaiseCamAction) RaiseCamAction = LoadObject<UInputAction>(nullptr, TEXT("/Game/Input/IA_SL_RaiseCam.IA_SL_RaiseCam"));
+	if (!PauseAction) PauseAction = LoadObject<UInputAction>(nullptr, TEXT("/Game/Input/IA_SL_Pause.IA_SL_Pause"));
 }
 
 void ASLPlayerCharacter::BeginPlay()
@@ -47,10 +68,24 @@ void ASLPlayerCharacter::BeginPlay()
 	{
 		Flashlight->SetVisibility(bFlashlightOn);
 	}
+	if (BodycamCamera)
+	{
+		UMaterialInterface* LensMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_SL_BodycamLens.M_SL_BodycamLens"));
+		BodycamCamera->BindRig(EyeCamera, Flashlight, LensMat);
+		BodycamCamera->RefreshCamOnlyActorsInWorld(bEvidenceCamRaised);
+	}
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (USLAudioEngine* Audio = GI->GetSubsystem<USLAudioEngine>())
+		{
+			Audio->StartHouseAmbience(GetWorld());
+		}
+	}
 }
 
 void ASLPlayerCharacter::PawnClientRestart()
 {
+	TryLoadDefaultEnhancedInputAssets();
 	Super::PawnClientRestart();
 	if (APlayerController* PC = Cast<APlayerController>(GetController()))
 	{
@@ -69,12 +104,18 @@ void ASLPlayerCharacter::PawnClientRestart()
 
 void ASLPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 {
+	TryLoadDefaultEnhancedInputAssets();
 	Super::SetupPlayerInputComponent(PlayerInputComponent);
 
+	bHasBoundEnhancedInput = false;
 	if (UEnhancedInputComponent* EIC = Cast<UEnhancedInputComponent>(PlayerInputComponent))
 	{
-		if (MoveAction) EIC->BindAction(MoveAction, ETriggerEvent::Triggered, this, &ASLPlayerCharacter::MoveInput);
-		if (LookAction) EIC->BindAction(LookAction, ETriggerEvent::Triggered, this, &ASLPlayerCharacter::LookInput);
+		if (MoveAction && LookAction && DefaultMappingContext)
+		{
+			EIC->BindAction(MoveAction, ETriggerEvent::Triggered, this, &ASLPlayerCharacter::MoveInput);
+			EIC->BindAction(LookAction, ETriggerEvent::Triggered, this, &ASLPlayerCharacter::LookInput);
+			bHasBoundEnhancedInput = true;
+		}
 		if (SprintAction)
 		{
 			EIC->BindAction(SprintAction, ETriggerEvent::Started, this, &ASLPlayerCharacter::StartSprint);
@@ -83,51 +124,107 @@ void ASLPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 		if (CrouchAction) EIC->BindAction(CrouchAction, ETriggerEvent::Started, this, &ASLPlayerCharacter::ToggleCrouchStealth);
 		if (FlashlightAction) EIC->BindAction(FlashlightAction, ETriggerEvent::Started, this, &ASLPlayerCharacter::ToggleFlashlight);
 		if (InteractAction) EIC->BindAction(InteractAction, ETriggerEvent::Started, this, &ASLPlayerCharacter::TriggerInteract);
+		if (RaiseCamAction)
+		{
+			EIC->BindAction(RaiseCamAction, ETriggerEvent::Started, this, &ASLPlayerCharacter::OnRaiseCamPressed);
+			EIC->BindAction(RaiseCamAction, ETriggerEvent::Completed, this, &ASLPlayerCharacter::OnRaiseCamReleased);
+		}
 		if (PauseAction) EIC->BindAction(PauseAction, ETriggerEvent::Started, this, &ASLPlayerCharacter::TogglePauseMenu);
 	}
 
-	PlayerInputComponent->BindKey(EKeys::F, IE_Pressed, this, &ASLPlayerCharacter::ToggleFlashlight);
-	PlayerInputComponent->BindKey(EKeys::E, IE_Pressed, this, &ASLPlayerCharacter::TriggerInteract);
-	PlayerInputComponent->BindKey(EKeys::C, IE_Pressed, this, &ASLPlayerCharacter::ToggleCrouchStealth);
-	PlayerInputComponent->BindKey(EKeys::LeftControl, IE_Pressed, this, &ASLPlayerCharacter::ToggleCrouchStealth);
-	PlayerInputComponent->BindKey(EKeys::LeftShift, IE_Pressed, this, &ASLPlayerCharacter::StartSprint);
-	PlayerInputComponent->BindKey(EKeys::LeftShift, IE_Released, this, &ASLPlayerCharacter::StopSprint);
-	PlayerInputComponent->BindKey(EKeys::RightMouseButton, IE_Pressed, this, &ASLPlayerCharacter::OnRaiseCamPressed);
-	PlayerInputComponent->BindKey(EKeys::RightMouseButton, IE_Released, this, &ASLPlayerCharacter::OnRaiseCamReleased);
-	PlayerInputComponent->BindKey(EKeys::Escape, IE_Pressed, this, &ASLPlayerCharacter::TogglePauseMenu);
+	// Bind raw action keys only when corresponding EnhancedInput action assets are unavailable (prevents double-firing)
+	if (!FlashlightAction) PlayerInputComponent->BindKey(EKeys::F, IE_Pressed, this, &ASLPlayerCharacter::ToggleFlashlight);
+	if (!InteractAction) PlayerInputComponent->BindKey(EKeys::E, IE_Pressed, this, &ASLPlayerCharacter::TriggerInteract);
+	if (!CrouchAction)
+	{
+		PlayerInputComponent->BindKey(EKeys::C, IE_Pressed, this, &ASLPlayerCharacter::ToggleCrouchStealth);
+		PlayerInputComponent->BindKey(EKeys::LeftControl, IE_Pressed, this, &ASLPlayerCharacter::ToggleCrouchStealth);
+	}
+	if (!SprintAction)
+	{
+		PlayerInputComponent->BindKey(EKeys::LeftShift, IE_Pressed, this, &ASLPlayerCharacter::StartSprint);
+		PlayerInputComponent->BindKey(EKeys::LeftShift, IE_Released, this, &ASLPlayerCharacter::StopSprint);
+	}
+	if (!RaiseCamAction)
+	{
+		PlayerInputComponent->BindKey(EKeys::RightMouseButton, IE_Pressed, this, &ASLPlayerCharacter::OnRaiseCamPressed);
+		PlayerInputComponent->BindKey(EKeys::RightMouseButton, IE_Released, this, &ASLPlayerCharacter::OnRaiseCamReleased);
+	}
+	if (!PauseAction) PlayerInputComponent->BindKey(EKeys::Escape, IE_Pressed, this, &ASLPlayerCharacter::TogglePauseMenu);
 }
 
 void ASLPlayerCharacter::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
-	if (IsGameplayInputBlocked()) return;
 
-	if (const APlayerController* PC = Cast<APlayerController>(Controller))
+	const ASLGameMode* GM = Cast<ASLGameMode>(UGameplayStatics::GetGameMode(GetWorld()));
+	const bool bPaused = GM && GM->bPauseMenuOpen;
+	const bool bReduceBob = GM && GM->SaveState.Settings.bReduceHeadBob;
+	const float UserSens = GM ? GM->SaveState.Settings.MouseSensitivity : 0.70f;
+
+	if (!bPaused && !bHasBoundEnhancedInput)
 	{
-		float Fwd = 0.0f, Right = 0.0f;
-		if (PC->IsInputKeyDown(EKeys::W) || PC->IsInputKeyDown(EKeys::Up)) Fwd += 1.0f;
-		if (PC->IsInputKeyDown(EKeys::S) || PC->IsInputKeyDown(EKeys::Down)) Fwd -= 1.0f;
-		if (PC->IsInputKeyDown(EKeys::D) || PC->IsInputKeyDown(EKeys::Right)) Right += 1.0f;
-		if (PC->IsInputKeyDown(EKeys::A) || PC->IsInputKeyDown(EKeys::Left)) Right -= 1.0f;
-		if (!FMath::IsNearlyZero(Fwd) || !FMath::IsNearlyZero(Right))
+		if (const APlayerController* PC = Cast<APlayerController>(Controller))
 		{
-			MoveAxis(Fwd, Right);
-		}
+			float Fwd = 0.0f, Right = 0.0f;
+			if (PC->IsInputKeyDown(EKeys::W) || PC->IsInputKeyDown(EKeys::Up)) Fwd += 1.0f;
+			if (PC->IsInputKeyDown(EKeys::S) || PC->IsInputKeyDown(EKeys::Down)) Fwd -= 1.0f;
+			if (PC->IsInputKeyDown(EKeys::D) || PC->IsInputKeyDown(EKeys::Right)) Right += 1.0f;
+			if (PC->IsInputKeyDown(EKeys::A) || PC->IsInputKeyDown(EKeys::Left)) Right -= 1.0f;
+			if (!FMath::IsNearlyZero(Fwd) || !FMath::IsNearlyZero(Right))
+			{
+				MoveAxis(Fwd, Right);
+			}
 
-		float MX = 0.0f, MY = 0.0f;
-		PC->GetInputMouseDelta(MX, MY);
-		constexpr float Sens = 0.70f;
-		if (const ASLGameMode* GM = Cast<ASLGameMode>(UGameplayStatics::GetGameMode(GetWorld())))
-		{
-			const float UserSens = GM->SaveState.Settings.MouseSensitivity;
-			if (!FMath::IsNearlyZero(MX)) AddControllerYawInput(MX * UserSens);
-			if (!FMath::IsNearlyZero(MY)) AddControllerPitchInput(-MY * UserSens);
+			float MX = 0.0f, MY = 0.0f;
+			PC->GetInputMouseDelta(MX, MY);
+			if (!FMath::IsNearlyZero(MX) || !FMath::IsNearlyZero(MY))
+			{
+				const FVector2D Delta(MX * UserSens, -MY * UserSens);
+				AddControllerYawInput(Delta.X);
+				AddControllerPitchInput(Delta.Y);
+				LastFrameLookDelta += Delta;
+			}
 		}
-		else
+	}
+
+	const float HorizSpeed = GetVelocity().Size2D();
+	if (BodycamCamera)
+	{
+		const float GammaBias = GM ? GM->SaveState.Settings.GammaOffset : 0.0f;
+		BodycamCamera->UpdateRig(
+			DeltaTime,
+			bPaused ? FVector2D::ZeroVector : LastFrameLookDelta,
+			bPaused ? 0.0f : HorizSpeed,
+			bIsCrouchedStealth,
+			bIsSprinting,
+			bEvidenceCamRaised,
+			bReduceBob,
+			GammaBias);
+	}
+	LastFrameLookDelta = FVector2D::ZeroVector;
+
+	// Cadenced spatial footstep cues while moving on house floorboards
+	if (!bPaused && HorizSpeed > 45.0f)
+	{
+		const float Cadence = bIsSprinting ? 0.34f : (bIsCrouchedStealth ? 0.65f : 0.48f);
+		FootstepTimerSec += DeltaTime;
+		if (FootstepTimerSec >= Cadence)
 		{
-			if (!FMath::IsNearlyZero(MX)) AddControllerYawInput(MX * Sens);
-			if (!FMath::IsNearlyZero(MY)) AddControllerPitchInput(-MY * Sens);
+			FootstepTimerSec = 0.0f;
+			if (UGameInstance* GI = GetGameInstance())
+			{
+				if (USLAudioEngine* Audio = GI->GetSubsystem<USLAudioEngine>())
+				{
+					const FVector EyePos = EyeCamera ? EyeCamera->GetComponentLocation() : GetActorLocation();
+					Audio->PlaySpatialCue(GetWorld(), ESLProceduralSfx::FootstepWood, GetActorLocation(), EyePos, bIsCrouchedStealth ? 0.32f : 0.68f);
+				}
+			}
 		}
+	}
+	else
+	{
+		FootstepTimerSec = 0.0f;
 	}
 }
 
@@ -151,8 +248,12 @@ void ASLPlayerCharacter::LookInput(const FInputActionValue& Value)
 {
 	if (IsGameplayInputBlocked()) return;
 	const FVector2D Axis = Value.Get<FVector2D>();
-	AddControllerYawInput(Axis.X);
-	AddControllerPitchInput(Axis.Y);
+	const ASLGameMode* GM = Cast<ASLGameMode>(UGameplayStatics::GetGameMode(GetWorld()));
+	const float UserSens = GM ? GM->SaveState.Settings.MouseSensitivity : 0.70f;
+	const FVector2D Delta(Axis.X * UserSens, Axis.Y * UserSens);
+	AddControllerYawInput(Delta.X);
+	AddControllerPitchInput(Delta.Y);
+	LastFrameLookDelta += Delta;
 }
 
 void ASLPlayerCharacter::MoveAxis(float Forward, float Right)
@@ -176,6 +277,14 @@ void ASLPlayerCharacter::ToggleFlashlight()
 	if (Flashlight)
 	{
 		Flashlight->SetVisibility(bFlashlightOn);
+	}
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (USLAudioEngine* Audio = GI->GetSubsystem<USLAudioEngine>())
+		{
+			const FVector EyePos = EyeCamera ? EyeCamera->GetComponentLocation() : GetActorLocation();
+			Audio->PlaySpatialCue(GetWorld(), ESLProceduralSfx::FlashlightClick, EyePos, EyePos, 0.75f);
+		}
 	}
 }
 
@@ -219,6 +328,10 @@ void ASLPlayerCharacter::SetEvidenceCamRaised(bool bRaised)
 {
 	if (IsGameplayInputBlocked() && bRaised) return;
 	bEvidenceCamRaised = bRaised;
+	if (!bRaised && BodycamCamera && IsGameplayInputBlocked())
+	{
+		BodycamCamera->RefreshCamOnlyActorsInWorld(false);
+	}
 }
 
 void ASLPlayerCharacter::OnRaiseCamPressed() { SetEvidenceCamRaised(true); }
@@ -230,7 +343,7 @@ void ASLPlayerCharacter::TogglePauseMenu()
 	{
 		if (!GM->bPauseMenuOpen && bEvidenceCamRaised)
 		{
-			bEvidenceCamRaised = false;
+			SetEvidenceCamRaised(false);
 		}
 		GM->SetPauseMenuOpen(!GM->bPauseMenuOpen);
 	}
@@ -258,5 +371,13 @@ void ASLPlayerCharacter::TriggerInteract()
 	if (ASLDoorActor* Door = FindFocusedDoor(240.0f))
 	{
 		Door->ToggleDoor();
+		if (UGameInstance* GI = GetGameInstance())
+		{
+			if (USLAudioEngine* Audio = GI->GetSubsystem<USLAudioEngine>())
+			{
+				const FVector EyePos = EyeCamera ? EyeCamera->GetComponentLocation() : GetActorLocation();
+				Audio->PlaySpatialCue(GetWorld(), ESLProceduralSfx::DoorCreak, Door->GetActorLocation(), EyePos, 0.85f);
+			}
+		}
 	}
 }

@@ -1,4 +1,5 @@
 #include "SLGameMode.h"
+#include "SLHUD.h"
 #include "SLPlayerCharacter.h"
 #include "SLPlayerController.h"
 #include "SLSaveSystem.h"
@@ -11,6 +12,7 @@ ASLGameMode::ASLGameMode()
 {
 	DefaultPawnClass = ASLPlayerCharacter::StaticClass();
 	PlayerControllerClass = ASLPlayerController::StaticClass();
+	HUDClass = ASLHUD::StaticClass();
 }
 
 void ASLGameMode::BeginPlay()

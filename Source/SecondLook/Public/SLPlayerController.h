@@ -11,4 +11,14 @@ class SECONDLOOK_API ASLPlayerController : public APlayerController
 
 public:
 	ASLPlayerController();
+
+	virtual void SetupInputComponent() override;
+
+protected:
+	void OnMenuUp();
+	void OnMenuDown();
+	void OnMenuLeft();
+	void OnMenuRight();
+	void OnMenuConfirm();
+	void OnMenuMouseClick();
 };

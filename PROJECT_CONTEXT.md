@@ -3,7 +3,7 @@
 > **Working Title:** *Second Look* (verified free of Steam *horror game* conflicts as of 2026-12-29; only an unrelated Steam utility overlay shares the phrase)  
 > **Genre:** Photorealistic First-Person Psychological & Bodycam Perception Horror  
 > **Engine:** Unreal Engine `5.9.0` (C++ Primary + Minimal Blueprints, Forward/Deferred SM6)  
-> **Status:** **Phase 1 Complete (`L_SuburbanHouse` 11 rooms / 3 levels, `avg=9.21ms` `~108.6 FPS` DX12 @ 1080p, Blind Audit PASS) — Building Phase 2 Eye-View & Audio**
+> **Status:** **Phase 2 Complete — Blind Audit PASS (`avg=8.78ms` `p95=9.38ms` `~113.8 FPS` DX12 @ 1080p, `9/9` tests PASS) — Entering Phase 3**
 
 ---
 

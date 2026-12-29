@@ -21,7 +21,7 @@ $env:UE_LocalDataCachePath = "I:\Tools\UE_DDC"
 
 function Test-CleanLog {
     param([string[]]$Paths)
-    $BadPatterns = "missing.*usage flag", "needed to set usage flag", "MapCheck: Warning", "No SkeletalMesh", "Fatal error:"
+    $BadPatterns = "missing.*usage flag", "needed to set usage flag", "Failed to compile Material", "Default Material will be used", "MapCheck: Warning", "No SkeletalMesh", "Fatal error:"
     $Hits = Select-String -Path $Paths -Pattern $BadPatterns -ErrorAction SilentlyContinue
     if ($Hits) {
         $Hits | ForEach-Object { Write-Host "LOG_HYGIENE_FAIL: $($_.Filename):$($_.LineNumber): $($_.Line)" }
@@ -60,7 +60,10 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 $Logs = @("$ProjectRoot\Saved\Logs\DataValidation.log", "$ProjectRoot\Saved\Logs\AutomationCore.log")
-if (Test-Path "$ProjectRoot\Saved\Logs\HouseMapBuild.log") { $Logs += "$ProjectRoot\Saved\Logs\HouseMapBuild.log" }
+foreach ($OptLog in @("HouseMapBuild.log", "FrameBudget.log", "Phase2Capture.log")) {
+    $P = Join-Path "$ProjectRoot\Saved\Logs" $OptLog
+    if (Test-Path $P) { $Logs += $P }
+}
 
 if (-not (Test-CleanLog -Paths $Logs)) {
     exit 1

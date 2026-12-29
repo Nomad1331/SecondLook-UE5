@@ -10,8 +10,9 @@ class USpotLightComponent;
 class UInputMappingContext;
 class UInputAction;
 class ASLDoorActor;
+class USLBodycamCameraComponent;
 
-/** First-person investigator pawn with natural Unrecord eye-view & single-caster flashlight. */
+/** First-person investigator pawn with inertial eye-view, on-demand Evidence Cam [RMB], and spatial audio. */
 UCLASS()
 class SECONDLOOK_API ASLPlayerCharacter : public ACharacter
 {
@@ -27,6 +28,9 @@ public:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "SecondLook|Camera")
 	TObjectPtr<UCameraComponent> EyeCamera;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "SecondLook|Camera")
+	TObjectPtr<USLBodycamCameraComponent> BodycamCamera;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "SecondLook|Light")
 	TObjectPtr<USpotLightComponent> Flashlight;
@@ -51,6 +55,9 @@ public:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "SecondLook|Input")
 	TObjectPtr<UInputAction> InteractAction;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "SecondLook|Input")
+	TObjectPtr<UInputAction> RaiseCamAction;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "SecondLook|Input")
 	TObjectPtr<UInputAction> PauseAction;
@@ -101,4 +108,9 @@ protected:
 	void OnRaiseCamReleased();
 
 	void MoveAxis(float Forward, float Right);
+	void TryLoadDefaultEnhancedInputAssets();
+
+	FVector2D LastFrameLookDelta = FVector2D::ZeroVector;
+	float FootstepTimerSec = 0.0f;
+	bool bHasBoundEnhancedInput = false;
 };
