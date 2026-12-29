@@ -1,5 +1,6 @@
 #include "SLHUD.h"
 #include "SLDoorActor.h"
+#include "SLDvrRecorder.h"
 #include "SLGameMode.h"
 #include "SLPlayerCharacter.h"
 #include "SLBodycamCameraComponent.h"
@@ -7,6 +8,7 @@
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
+#include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
@@ -39,6 +41,28 @@ FSLHudLayoutSnapshot ASLHUD::ComputeResponsiveLayout(float ViewW, float ViewH)
 	Out.TimecodeRect = FBox2D(
 		FVector2D(ViewW - MarginX - TimeW, MarginY),
 		FVector2D(ViewW - MarginX, MarginY + TimeH));
+
+	// Centered DVR Playback Monitor (fits cleanly between top badges and bottom scrubber bar across 720p/1080p/2560x1080)
+	const float MaxMonH = ViewH - (MarginY + TimeH + 16.0f * Scale) - (MarginY + 96.0f * Scale);
+	const float MaxMonW = ViewW - MarginX * 2.0f;
+	float MonH = FMath::Max(160.0f, FMath::Min(MaxMonH, MaxMonW * (9.0f / 16.0f)));
+	float MonW = MonH * (16.0f / 9.0f);
+	if (MonW > MaxMonW)
+	{
+		MonW = MaxMonW;
+		MonH = MonW * (9.0f / 16.0f);
+	}
+	const float MonTop = MarginY + TimeH + 14.0f * Scale;
+	Out.DvrMonitorRect = FBox2D(
+		FVector2D(ViewW * 0.5f - MonW * 0.5f, MonTop),
+		FVector2D(ViewW * 0.5f + MonW * 0.5f, MonTop + MonH));
+
+	const float BarW = FMath::Min(MonW, ViewW - MarginX * 2.0f);
+	const float BarH = 46.0f * Scale;
+	const float BarTop = Out.DvrMonitorRect.Max.Y + 12.0f * Scale;
+	Out.DvrScrubBarRect = FBox2D(
+		FVector2D(ViewW * 0.5f - BarW * 0.5f, BarTop),
+		FVector2D(ViewW * 0.5f + BarW * 0.5f, BarTop + BarH));
 
 	const float PanelW = FMath::Min(540.0f * Scale, ViewW - MarginX * 2.0f);
 	const float PanelH = FMath::Min(430.0f * Scale, ViewH - MarginY * 2.0f);
@@ -90,6 +114,8 @@ bool ASLHUD::ValidateLayoutNoOverlap(const FSLHudLayoutSnapshot& Layout, float V
 	if (!CheckInBounds(Layout.PromptRect, TEXT("PromptRect")) ||
 		!CheckInBounds(Layout.RecBadgeRect, TEXT("RecBadgeRect")) ||
 		!CheckInBounds(Layout.TimecodeRect, TEXT("TimecodeRect")) ||
+		!CheckInBounds(Layout.DvrMonitorRect, TEXT("DvrMonitorRect")) ||
+		!CheckInBounds(Layout.DvrScrubBarRect, TEXT("DvrScrubBarRect")) ||
 		!CheckInBounds(Layout.MenuPanelRect, TEXT("MenuPanelRect")))
 	{
 		return false;
@@ -98,6 +124,11 @@ bool ASLHUD::ValidateLayoutNoOverlap(const FSLHudLayoutSnapshot& Layout, float V
 	if (Layout.RecBadgeRect.Intersect(Layout.TimecodeRect))
 	{
 		OutError = TEXT("RecBadgeRect overlaps TimecodeRect");
+		return false;
+	}
+	if (Layout.DvrMonitorRect.Intersect(Layout.DvrScrubBarRect) || Layout.DvrMonitorRect.Intersect(Layout.RecBadgeRect))
+	{
+		OutError = TEXT("DvrMonitorRect overlaps ScrubBar or RecBadge");
 		return false;
 	}
 
@@ -167,6 +198,51 @@ void ASLHUD::DrawHUD()
 		DrawLine(R.Min.X, R.Min.Y, R.Min.X, R.Min.Y + Corner, LineCol, 2.0f);
 		DrawLine(T.Max.X - Corner, T.Min.Y, T.Max.X, T.Min.Y, LineCol, 2.0f);
 		DrawLine(T.Max.X, T.Min.Y, T.Max.X, T.Min.Y + Corner, LineCol, 2.0f);
+	}
+
+	// 2b. Rolling 12s Bodycam DVR Playback Bezel & Timeline Scrubber ([R] held)
+	if (!bPaused && Player && Player->DvrRecorder && Player->DvrRecorder->bIsScrubbing)
+	{
+		DrawRect(FLinearColor(0.01f, 0.015f, 0.02f, 0.78f), 0.0f, 0.0f, W, H);
+		const FBox2D& Mon = Layout.DvrMonitorRect;
+		const FBox2D& Bar = Layout.DvrScrubBarRect;
+
+		// Outer chest-cam casing border
+		DrawRect(FLinearColor(0.07f, 0.08f, 0.09f, 0.98f), Mon.Min.X - 6.0f, Mon.Min.Y - 6.0f, Mon.GetSize().X + 12.0f, Mon.GetSize().Y + 12.0f);
+		if (UTextureRenderTarget2D* ScrubTex = Player->DvrRecorder->GetScrubbedFrameTexture())
+		{
+			DrawTexture(
+				ScrubTex,
+				Mon.Min.X, Mon.Min.Y, Mon.GetSize().X, Mon.GetSize().Y,
+				0.0f, 0.0f, 1.0f, 1.0f,
+				FLinearColor(0.86f, 0.96f, 0.90f, 1.0f),
+				BLEND_Opaque);
+		}
+		else
+		{
+			DrawRect(FLinearColor(0.04f, 0.05f, 0.045f, 1.0f), Mon.Min.X, Mon.Min.Y, Mon.GetSize().X, Mon.GetSize().Y);
+		}
+
+		// Diegetic LCD header strip inside viewfinder
+		DrawRect(FLinearColor(0.02f, 0.02f, 0.03f, 0.72f), Mon.Min.X, Mon.Min.Y, Mon.GetSize().X, 34.0f);
+		const FString DvrHeader = FString::Printf(
+			TEXT("DVR PLAYBACK  //  %+.2fs   [SLOT %02d/%02d VALID]   (HOLD [R] + [A/D] OR WHEEL)"),
+			Player->DvrRecorder->GetScrubTimeOffsetSeconds(),
+			Player->DvrRecorder->GetScrubSlotIndex(),
+			Player->DvrRecorder->ValidFrameCount);
+		DrawText(DvrHeader, FLinearColor(0.95f, 0.62f, 0.20f, 1.0f), Mon.Min.X + 14.0f, Mon.Min.Y + 8.0f, GEngine->GetMediumFont(), 0.95f);
+
+		// Bottom scrubber track & playhead
+		DrawRect(FLinearColor(0.05f, 0.06f, 0.07f, 0.94f), Bar.Min.X, Bar.Min.Y, Bar.GetSize().X, Bar.GetSize().Y);
+		const int32 Cap = USLDvrRecorder::RingCapacity;
+		const float PadTrack = 16.0f;
+		const float TrackW = FMath::Max(40.0f, Bar.GetSize().X - PadTrack * 2.0f);
+		const float TrackY = Bar.Min.Y + Bar.GetSize().Y * 0.5f;
+		DrawLine(Bar.Min.X + PadTrack, TrackY, Bar.Max.X - PadTrack, TrackY, FLinearColor(0.32f, 0.36f, 0.40f, 0.9f), 2.0f);
+
+		const float NormPos = 1.0f - (static_cast<float>(Player->DvrRecorder->ScrubAgeSlots) / static_cast<float>(FMath::Max(1, Cap - 1)));
+		const float CursorX = Bar.Min.X + PadTrack + FMath::Clamp(NormPos, 0.0f, 1.0f) * TrackW;
+		DrawRect(FLinearColor(0.95f, 0.24f, 0.18f, 1.0f), CursorX - 5.0f, Bar.Min.Y + 6.0f, 10.0f, Bar.GetSize().Y - 12.0f);
 	}
 
 	// 3. Accessible Pause & Calibration Menu

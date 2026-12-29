@@ -107,10 +107,16 @@ void ASLLyingMirror::RefreshAutoHiddenActors()
 	MirrorCapture->HiddenActors.AddUnique(this);
 
 	const FVector MyLoc = GetActorLocation();
+	const FName PlaybackTag(TEXT("SL_PlaybackOnly"));
 	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
 	{
 		AActor* Other = *It;
 		if (!Other || Other == this) continue;
+		if (Other->Tags.Contains(PlaybackTag))
+		{
+			MirrorCapture->HiddenActors.AddUnique(Other);
+			continue;
+		}
 		bool bIsFrameActor = Other->Tags.Contains(FName(TEXT("SL_MirrorFrame"))) ||
 			Other->GetName().Contains(TEXT("MirrorFrame")) || Other->GetName().Contains(TEXT("MirrorGlass"));
 #if WITH_EDITOR

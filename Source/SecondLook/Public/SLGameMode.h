@@ -25,4 +25,8 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category = "SecondLook|UI")
 	void SetPauseMenuOpen(bool bOpen);
+
+	/** Resets dynamic world anomalies, DVR ring, and stalker state cleanly on Retry without residual frame leakage. */
+	UFUNCTION(BlueprintCallable, Category = "SecondLook|Run")
+	void ResetRunForRetry();
 };

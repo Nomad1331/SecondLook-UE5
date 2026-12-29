@@ -11,6 +11,7 @@ class UInputMappingContext;
 class UInputAction;
 class ASLDoorActor;
 class USLBodycamCameraComponent;
+class USLDvrRecorder;
 
 /** First-person investigator pawn with inertial eye-view, on-demand Evidence Cam [RMB], and spatial audio. */
 UCLASS()
@@ -31,6 +32,9 @@ public:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "SecondLook|Camera")
 	TObjectPtr<USLBodycamCameraComponent> BodycamCamera;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "SecondLook|DVR")
+	TObjectPtr<USLDvrRecorder> DvrRecorder;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "SecondLook|Light")
 	TObjectPtr<USpotLightComponent> Flashlight;
@@ -62,6 +66,12 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "SecondLook|Input")
 	TObjectPtr<UInputAction> PauseAction;
 
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "SecondLook|Input")
+	TObjectPtr<UInputAction> DvrScrubAction;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "SecondLook|Input")
+	TObjectPtr<UInputAction> ScrubWheelAction;
+
 	UPROPERTY(BlueprintReadOnly, Category = "SecondLook|State")
 	bool bFlashlightOn = true;
 
@@ -90,6 +100,12 @@ public:
 	void SetEvidenceCamRaised(bool bRaised);
 
 	UFUNCTION(BlueprintCallable, Category = "SecondLook|Actions")
+	void SetDvrScrubActive(bool bActive);
+
+	UFUNCTION(BlueprintCallable, Category = "SecondLook|Actions")
+	void StepDvrScrub(int32 DeltaSlots);
+
+	UFUNCTION(BlueprintCallable, Category = "SecondLook|Actions")
 	void TogglePauseMenu();
 
 	UFUNCTION(BlueprintCallable, Category = "SecondLook|Actions")
@@ -106,11 +122,16 @@ protected:
 	void LookInput(const FInputActionValue& Value);
 	void OnRaiseCamPressed();
 	void OnRaiseCamReleased();
+	void OnDvrScrubPressed();
+	void OnDvrScrubReleased();
+	void ScrubWheelInput(const FInputActionValue& Value);
 
 	void MoveAxis(float Forward, float Right);
 	void TryLoadDefaultEnhancedInputAssets();
 
 	FVector2D LastFrameLookDelta = FVector2D::ZeroVector;
 	float FootstepTimerSec = 0.0f;
+	float DvrKeyRepeatCooldownSec = 0.0f;
+	FString LastTrackedRoomId;
 	bool bHasBoundEnhancedInput = false;
 };

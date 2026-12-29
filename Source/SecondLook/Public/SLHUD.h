@@ -34,6 +34,12 @@ struct SECONDLOOK_API FSLHudLayoutSnapshot
 	FBox2D TimecodeRect = FBox2D(ForceInit);
 
 	UPROPERTY(BlueprintReadOnly, Category = "SecondLook|UI")
+	FBox2D DvrMonitorRect = FBox2D(ForceInit);
+
+	UPROPERTY(BlueprintReadOnly, Category = "SecondLook|UI")
+	FBox2D DvrScrubBarRect = FBox2D(ForceInit);
+
+	UPROPERTY(BlueprintReadOnly, Category = "SecondLook|UI")
 	FBox2D MenuPanelRect = FBox2D(ForceInit);
 
 	UPROPERTY(BlueprintReadOnly, Category = "SecondLook|UI")

@@ -2,7 +2,9 @@
 #include "SLAudioEngine.h"
 #include "SLBodycamCameraComponent.h"
 #include "SLDoorActor.h"
+#include "SLDvrRecorder.h"
 #include "SLGameMode.h"
+#include "SLHouseLayout.h"
 #include "SLPerceptionDirector.h"
 #include "EngineUtils.h"
 
@@ -48,6 +50,7 @@ ASLPlayerCharacter::ASLPlayerCharacter()
 	Flashlight->SetLightColor(FLinearColor(1.0f, 0.94f, 0.84f));
 
 	BodycamCamera = CreateDefaultSubobject<USLBodycamCameraComponent>(TEXT("BodycamCamera"));
+	DvrRecorder = CreateDefaultSubobject<USLDvrRecorder>(TEXT("DvrRecorder"));
 }
 
 void ASLPlayerCharacter::TryLoadDefaultEnhancedInputAssets()
@@ -61,6 +64,8 @@ void ASLPlayerCharacter::TryLoadDefaultEnhancedInputAssets()
 	if (!InteractAction) InteractAction = LoadObject<UInputAction>(nullptr, TEXT("/Game/Input/IA_SL_Interact.IA_SL_Interact"));
 	if (!RaiseCamAction) RaiseCamAction = LoadObject<UInputAction>(nullptr, TEXT("/Game/Input/IA_SL_RaiseCam.IA_SL_RaiseCam"));
 	if (!PauseAction) PauseAction = LoadObject<UInputAction>(nullptr, TEXT("/Game/Input/IA_SL_Pause.IA_SL_Pause"));
+	if (!DvrScrubAction) DvrScrubAction = LoadObject<UInputAction>(nullptr, TEXT("/Game/Input/IA_SL_DvrScrub.IA_SL_DvrScrub"));
+	if (!ScrubWheelAction) ScrubWheelAction = LoadObject<UInputAction>(nullptr, TEXT("/Game/Input/IA_SL_ScrubWheel.IA_SL_ScrubWheel"));
 }
 
 void ASLPlayerCharacter::BeginPlay()
@@ -76,6 +81,10 @@ void ASLPlayerCharacter::BeginPlay()
 		BodycamCamera->BindRig(EyeCamera, Flashlight, LensMat);
 		BodycamCamera->RefreshCamOnlyActorsInWorld(bEvidenceCamRaised);
 	}
+	if (DvrRecorder)
+	{
+		DvrRecorder->BindCaptureRig(EyeCamera);
+	}
 	if (UGameInstance* GI = GetGameInstance())
 	{
 		if (USLAudioEngine* Audio = GI->GetSubsystem<USLAudioEngine>())
@@ -84,7 +93,7 @@ void ASLPlayerCharacter::BeginPlay()
 		}
 	}
 
-	if (FParse::Param(FCommandLine::Get(), TEXT("SLMirrorBench")) && GetWorld())
+	if ((FParse::Param(FCommandLine::Get(), TEXT("SLMirrorBench")) || FParse::Param(FCommandLine::Get(), TEXT("SLMirrorDvrBench"))) && GetWorld())
 	{
 		SetActorLocation(FVector(360.0f, 390.0f, 412.0f), false, nullptr, ETeleportType::TeleportPhysics);
 		if (APlayerController* PC = Cast<APlayerController>(GetController()))
@@ -100,6 +109,11 @@ void ASLPlayerCharacter::BeginPlay()
 					Door->SetDoorOpenFraction(0.88f, true);
 				}
 			}
+		}
+		if (FParse::Param(FCommandLine::Get(), TEXT("SLMirrorDvrBench")) && DvrRecorder)
+		{
+			DvrRecorder->CaptureNextSlot(0.5f, FVector(360.0f, 390.0f, 480.0f), FRotator(1.0f, 90.0f, 0.0f), true);
+			SetDvrScrubActive(true);
 		}
 	}
 }
@@ -151,8 +165,19 @@ void ASLPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputC
 			EIC->BindAction(RaiseCamAction, ETriggerEvent::Completed, this, &ASLPlayerCharacter::OnRaiseCamReleased);
 		}
 		if (PauseAction) EIC->BindAction(PauseAction, ETriggerEvent::Started, this, &ASLPlayerCharacter::TogglePauseMenu);
+		if (DvrScrubAction)
+		{
+			EIC->BindAction(DvrScrubAction, ETriggerEvent::Started, this, &ASLPlayerCharacter::OnDvrScrubPressed);
+			EIC->BindAction(DvrScrubAction, ETriggerEvent::Completed, this, &ASLPlayerCharacter::OnDvrScrubReleased);
+		}
+		if (ScrubWheelAction) EIC->BindAction(ScrubWheelAction, ETriggerEvent::Triggered, this, &ASLPlayerCharacter::ScrubWheelInput);
 	}
 
+	if (!DvrScrubAction)
+	{
+		PlayerInputComponent->BindKey(EKeys::R, IE_Pressed, this, &ASLPlayerCharacter::OnDvrScrubPressed);
+		PlayerInputComponent->BindKey(EKeys::R, IE_Released, this, &ASLPlayerCharacter::OnDvrScrubReleased);
+	}
 	// Bind raw action keys only when corresponding EnhancedInput action assets are unavailable (prevents double-firing)
 	if (!FlashlightAction) PlayerInputComponent->BindKey(EKeys::F, IE_Pressed, this, &ASLPlayerCharacter::ToggleFlashlight);
 	if (!InteractAction) PlayerInputComponent->BindKey(EKeys::E, IE_Pressed, this, &ASLPlayerCharacter::TriggerInteract);
@@ -182,17 +207,29 @@ void ASLPlayerCharacter::Tick(float DeltaTime)
 	const bool bPaused = GM && GM->bPauseMenuOpen;
 	const bool bReduceBob = GM && GM->SaveState.Settings.bReduceHeadBob;
 	const float UserSens = GM ? GM->SaveState.Settings.MouseSensitivity : 0.70f;
+	DvrKeyRepeatCooldownSec = FMath::Max(0.0f, DvrKeyRepeatCooldownSec - DeltaTime);
 
 	if (!bPaused && !bHasBoundEnhancedInput)
 	{
 		if (const APlayerController* PC = Cast<APlayerController>(Controller))
 		{
+			if (PC->WasInputKeyJustPressed(EKeys::R)) SetDvrScrubActive(true);
+			else if (PC->WasInputKeyJustReleased(EKeys::R)) SetDvrScrubActive(false);
+
 			float Fwd = 0.0f, Right = 0.0f;
 			if (PC->IsInputKeyDown(EKeys::W) || PC->IsInputKeyDown(EKeys::Up)) Fwd += 1.0f;
 			if (PC->IsInputKeyDown(EKeys::S) || PC->IsInputKeyDown(EKeys::Down)) Fwd -= 1.0f;
 			if (PC->IsInputKeyDown(EKeys::D) || PC->IsInputKeyDown(EKeys::Right)) Right += 1.0f;
 			if (PC->IsInputKeyDown(EKeys::A) || PC->IsInputKeyDown(EKeys::Left)) Right -= 1.0f;
-			if (!FMath::IsNearlyZero(Fwd) || !FMath::IsNearlyZero(Right))
+			if (DvrRecorder && DvrRecorder->bIsScrubbing)
+			{
+				if (!FMath::IsNearlyZero(Right) && DvrKeyRepeatCooldownSec <= 0.0f)
+				{
+					StepDvrScrub(Right > 0.0f ? 1 : -1);
+					DvrKeyRepeatCooldownSec = 0.14f;
+				}
+			}
+			else if (!FMath::IsNearlyZero(Fwd) || !FMath::IsNearlyZero(Right))
 			{
 				MoveAxis(Fwd, Right);
 			}
@@ -227,9 +264,33 @@ void ASLPlayerCharacter::Tick(float DeltaTime)
 
 	if (!bPaused && EyeCamera && GetWorld())
 	{
+		if (DvrRecorder)
+		{
+			DvrRecorder->TickRecorder(DeltaTime, GetWorld()->GetTimeSeconds());
+		}
 		if (USLPerceptionDirector* Director = GetWorld()->GetSubsystem<USLPerceptionDirector>())
 		{
 			Director->TickDirector(DeltaTime, EyeCamera->GetComponentLocation(), EyeCamera->GetForwardVector(), this, true);
+		}
+		if (ASLGameMode* MutableGM = Cast<ASLGameMode>(UGameplayStatics::GetGameMode(GetWorld())))
+		{
+			if (!bFlashlightOn)
+			{
+				MutableGM->SaveState.HabitProfile.DarknessWaitSec += DeltaTime;
+			}
+			const FString RoomId = FSLHouseLayout::FindRoomContainingPoint(FSLHouseLayout::GetDefaultHouseSpec(), GetActorLocation());
+			if (!RoomId.IsEmpty() && RoomId != LastTrackedRoomId)
+			{
+				if (RoomId == TEXT("Closet"))
+				{
+					++MutableGM->SaveState.HabitProfile.ClosetHideCount;
+				}
+				else if (!LastTrackedRoomId.IsEmpty() && (RoomId == TEXT("Foyer") || RoomId == TEXT("HallwayA")))
+				{
+					++MutableGM->SaveState.HabitProfile.BacktrackCount;
+				}
+				LastTrackedRoomId = RoomId;
+			}
 		}
 	}
 
@@ -270,6 +331,15 @@ void ASLPlayerCharacter::MoveInput(const FInputActionValue& Value)
 {
 	if (IsGameplayInputBlocked()) return;
 	const FVector2D Axis = Value.Get<FVector2D>();
+	if (DvrRecorder && DvrRecorder->bIsScrubbing)
+	{
+		if (FMath::Abs(Axis.X) > 0.25f && DvrKeyRepeatCooldownSec <= 0.0f)
+		{
+			StepDvrScrub(Axis.X > 0.0f ? 1 : -1);
+			DvrKeyRepeatCooldownSec = 0.14f;
+		}
+		return;
+	}
 	MoveAxis(Axis.Y, Axis.X);
 }
 
@@ -366,6 +436,39 @@ void ASLPlayerCharacter::SetEvidenceCamRaised(bool bRaised)
 void ASLPlayerCharacter::OnRaiseCamPressed() { SetEvidenceCamRaised(true); }
 void ASLPlayerCharacter::OnRaiseCamReleased() { SetEvidenceCamRaised(false); }
 
+void ASLPlayerCharacter::SetDvrScrubActive(bool bActive)
+{
+	if (IsGameplayInputBlocked() && bActive) return;
+	if (!DvrRecorder) return;
+	const bool bPrev = DvrRecorder->bIsScrubbing;
+	DvrRecorder->SetScrubActive(bActive);
+	if (bActive && !bPrev && GetWorld())
+	{
+		if (ASLGameMode* GM = Cast<ASLGameMode>(UGameplayStatics::GetGameMode(GetWorld())))
+		{
+			++GM->SaveState.HabitProfile.PlaybackScrubCount;
+		}
+	}
+}
+
+void ASLPlayerCharacter::StepDvrScrub(int32 DeltaSlots)
+{
+	if (IsGameplayInputBlocked() || !DvrRecorder || !DvrRecorder->bIsScrubbing) return;
+	DvrRecorder->StepScrubOffset(DeltaSlots);
+}
+
+void ASLPlayerCharacter::OnDvrScrubPressed() { SetDvrScrubActive(true); }
+void ASLPlayerCharacter::OnDvrScrubReleased() { SetDvrScrubActive(false); }
+
+void ASLPlayerCharacter::ScrubWheelInput(const FInputActionValue& Value)
+{
+	const float Axis = Value.Get<float>();
+	if (!FMath::IsNearlyZero(Axis))
+	{
+		StepDvrScrub(Axis > 0.0f ? 1 : -1);
+	}
+}
+
 void ASLPlayerCharacter::TogglePauseMenu()
 {
 	if (ASLGameMode* GM = Cast<ASLGameMode>(UGameplayStatics::GetGameMode(GetWorld())))
@@ -373,6 +476,10 @@ void ASLPlayerCharacter::TogglePauseMenu()
 		if (!GM->bPauseMenuOpen && bEvidenceCamRaised)
 		{
 			SetEvidenceCamRaised(false);
+		}
+		if (!GM->bPauseMenuOpen && DvrRecorder && DvrRecorder->bIsScrubbing)
+		{
+			SetDvrScrubActive(false);
 		}
 		GM->SetPauseMenuOpen(!GM->bPauseMenuOpen);
 	}
