@@ -10,6 +10,7 @@ class USpotLightComponent;
 class UInputMappingContext;
 class UInputAction;
 class ASLDoorActor;
+class ASLEvidenceActor;
 class USLBodycamCameraComponent;
 class USLDvrRecorder;
 
@@ -84,6 +85,9 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "SecondLook|State")
 	bool bEvidenceCamRaised = false;
 
+	UPROPERTY(BlueprintReadOnly, Category = "SecondLook|State")
+	bool bHasUsedSensorThisRun = false;
+
 	UFUNCTION(BlueprintCallable, Category = "SecondLook|Actions")
 	void ToggleFlashlight();
 
@@ -112,7 +116,13 @@ public:
 	void TriggerInteract();
 
 	UFUNCTION(BlueprintPure, Category = "SecondLook|Actions")
+	AActor* FindFocusedInteractable(float ReachCm = 240.0f) const;
+
+	UFUNCTION(BlueprintPure, Category = "SecondLook|Actions")
 	ASLDoorActor* FindFocusedDoor(float ReachCm = 240.0f) const;
+
+	UFUNCTION(BlueprintPure, Category = "SecondLook|Actions")
+	ASLEvidenceActor* FindFocusedEvidence(float ReachCm = 240.0f) const;
 
 	UFUNCTION(BlueprintPure, Category = "SecondLook|State")
 	bool IsGameplayInputBlocked() const;
@@ -131,6 +141,7 @@ protected:
 
 	FVector2D LastFrameLookDelta = FVector2D::ZeroVector;
 	float FootstepTimerSec = 0.0f;
+	float HeartbeatTimerSec = 0.0f;
 	float DvrKeyRepeatCooldownSec = 0.0f;
 	FString LastTrackedRoomId;
 	bool bHasBoundEnhancedInput = false;

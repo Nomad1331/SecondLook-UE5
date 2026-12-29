@@ -40,6 +40,12 @@ struct SECONDLOOK_API FSLHudLayoutSnapshot
 	FBox2D DvrScrubBarRect = FBox2D(ForceInit);
 
 	UPROPERTY(BlueprintReadOnly, Category = "SecondLook|UI")
+	FBox2D NoteCardRect = FBox2D(ForceInit);
+
+	UPROPERTY(BlueprintReadOnly, Category = "SecondLook|UI")
+	FBox2D ObjectiveRect = FBox2D(ForceInit);
+
+	UPROPERTY(BlueprintReadOnly, Category = "SecondLook|UI")
 	FBox2D MenuPanelRect = FBox2D(ForceInit);
 
 	UPROPERTY(BlueprintReadOnly, Category = "SecondLook|UI")
@@ -63,6 +69,7 @@ public:
 	int32 FocusedMenuIndex = 0;
 
 	static FSLHudLayoutSnapshot ComputeResponsiveLayout(float ViewW, float ViewH);
+	static FSLHudLayoutSnapshot ComputeMenuVariantLayout(float ViewW, float ViewH, int32 ButtonCount, const TArray<FString>& ActionIds, const TArray<FString>& Labels);
 	static bool ValidateLayoutNoOverlap(const FSLHudLayoutSnapshot& Layout, float ViewW, float ViewH, FString& OutError);
 
 	UFUNCTION(BlueprintCallable, Category = "SecondLook|UI")

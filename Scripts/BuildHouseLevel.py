@@ -441,6 +441,10 @@ def main():
         "SM_SL_DoorHeader",
         "SM_SL_StairWedge_Up",
         "SM_SL_StairWedge_Down",
+        "SM_SL_StudyDesk",
+        "SM_SL_KitchenCounter",
+        "SM_SL_BathroomVanity",
+        "SM_SL_DiningTable",
     }
     meshes = {}
     for fname in fbx_names:

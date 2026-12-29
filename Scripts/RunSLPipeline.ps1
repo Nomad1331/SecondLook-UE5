@@ -60,7 +60,7 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 $Logs = @("$ProjectRoot\Saved\Logs\DataValidation.log", "$ProjectRoot\Saved\Logs\AutomationCore.log")
-foreach ($OptLog in @("HouseMapBuild.log", "FrameBudget.log", "Phase2Capture.log", "Phase3Capture.log", "Phase4Capture.log")) {
+foreach ($OptLog in @("HouseMapBuild.log", "Phase5Build.log", "FrameBudget.log", "Phase2Capture.log", "Phase3Capture.log", "Phase4Capture.log", "Phase5Capture.log")) {
     $P = Join-Path "$ProjectRoot\Saved\Logs" $OptLog
     if (Test-Path $P) { $Logs += $P }
 }

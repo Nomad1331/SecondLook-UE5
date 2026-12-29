@@ -3,8 +3,11 @@
 #include "SLBodycamCameraComponent.h"
 #include "SLDoorActor.h"
 #include "SLDvrRecorder.h"
+#include "SLEvidenceActor.h"
 #include "SLGameMode.h"
 #include "SLHouseLayout.h"
+#include "SLInvestigationDirector.h"
+#include "SLMimicStalker.h"
 #include "SLPerceptionDirector.h"
 #include "EngineUtils.h"
 
@@ -71,6 +74,13 @@ void ASLPlayerCharacter::TryLoadDefaultEnhancedInputAssets()
 void ASLPlayerCharacter::BeginPlay()
 {
 	Super::BeginPlay();
+	if (const ASLGameMode* GM = Cast<ASLGameMode>(UGameplayStatics::GetGameMode(GetWorld())))
+	{
+		if (GM->bIsMainMenu)
+		{
+			bFlashlightOn = false;
+		}
+	}
 	if (Flashlight)
 	{
 		Flashlight->SetVisibility(bFlashlightOn);
@@ -204,7 +214,7 @@ void ASLPlayerCharacter::Tick(float DeltaTime)
 	Super::Tick(DeltaTime);
 
 	const ASLGameMode* GM = Cast<ASLGameMode>(UGameplayStatics::GetGameMode(GetWorld()));
-	const bool bPaused = GM && GM->bPauseMenuOpen;
+	const bool bPaused = GM && GM->IsMenuOverlayActive();
 	const bool bReduceBob = GM && GM->SaveState.Settings.bReduceHeadBob;
 	const float UserSens = GM ? GM->SaveState.Settings.MouseSensitivity : 0.70f;
 	DvrKeyRepeatCooldownSec = FMath::Max(0.0f, DvrKeyRepeatCooldownSec - DeltaTime);
@@ -272,6 +282,45 @@ void ASLPlayerCharacter::Tick(float DeltaTime)
 		{
 			Director->TickDirector(DeltaTime, EyeCamera->GetComponentLocation(), EyeCamera->GetForwardVector(), this, true);
 		}
+		if (USLInvestigationDirector* Campaign = GetWorld()->GetSubsystem<USLInvestigationDirector>())
+		{
+			Campaign->TickNoteTimer(DeltaTime);
+		}
+		// Subtle proximity heartbeat cue when Mimic stalks within 480cm without turning HUD into a radar
+		float NearestStalkerDist = BIG_NUMBER;
+		FVector NearestStalkerLoc = FVector::ZeroVector;
+		for (TActorIterator<ASLMimicStalker> It(GetWorld()); It; ++It)
+		{
+			if (const ASLMimicStalker* Stalker = *It)
+			{
+				const float D = FVector::Dist(GetActorLocation(), Stalker->GetActorLocation());
+				if (D < NearestStalkerDist)
+				{
+					NearestStalkerDist = D;
+					NearestStalkerLoc = Stalker->GetActorLocation();
+				}
+			}
+		}
+		if (NearestStalkerDist <= 480.0f)
+		{
+			HeartbeatTimerSec -= DeltaTime;
+			if (HeartbeatTimerSec <= 0.0f)
+			{
+				const float Alpha = FMath::Clamp(NearestStalkerDist / 480.0f, 0.0f, 1.0f);
+				HeartbeatTimerSec = FMath::Lerp(0.45f, 1.05f, Alpha);
+				if (UGameInstance* GI = GetGameInstance())
+				{
+					if (USLAudioEngine* Audio = GI->GetSubsystem<USLAudioEngine>())
+					{
+						Audio->PlaySpatialCue(GetWorld(), ESLProceduralSfx::HeartbeatPulse, NearestStalkerLoc, EyeCamera->GetComponentLocation(), 0.72f);
+					}
+				}
+			}
+		}
+		else
+		{
+			HeartbeatTimerSec = 0.0f;
+		}
 		if (ASLGameMode* MutableGM = Cast<ASLGameMode>(UGameplayStatics::GetGameMode(GetWorld())))
 		{
 			if (!bFlashlightOn)
@@ -322,7 +371,7 @@ bool ASLPlayerCharacter::IsGameplayInputBlocked() const
 {
 	if (const ASLGameMode* GM = Cast<ASLGameMode>(UGameplayStatics::GetGameMode(GetWorld())))
 	{
-		return GM->bPauseMenuOpen;
+		return GM->IsMenuOverlayActive();
 	}
 	return false;
 }
@@ -427,6 +476,10 @@ void ASLPlayerCharacter::SetEvidenceCamRaised(bool bRaised)
 {
 	if (IsGameplayInputBlocked() && bRaised) return;
 	bEvidenceCamRaised = bRaised;
+	if (bRaised)
+	{
+		bHasUsedSensorThisRun = true;
+	}
 	if (!bRaised && BodycamCamera && IsGameplayInputBlocked())
 	{
 		BodycamCamera->RefreshCamOnlyActorsInWorld(false);
@@ -442,6 +495,10 @@ void ASLPlayerCharacter::SetDvrScrubActive(bool bActive)
 	if (!DvrRecorder) return;
 	const bool bPrev = DvrRecorder->bIsScrubbing;
 	DvrRecorder->SetScrubActive(bActive);
+	if (bActive)
+	{
+		bHasUsedSensorThisRun = true;
+	}
 	if (bActive && !bPrev && GetWorld())
 	{
 		if (ASLGameMode* GM = Cast<ASLGameMode>(UGameplayStatics::GetGameMode(GetWorld())))
@@ -473,6 +530,24 @@ void ASLPlayerCharacter::TogglePauseMenu()
 {
 	if (ASLGameMode* GM = Cast<ASLGameMode>(UGameplayStatics::GetGameMode(GetWorld())))
 	{
+		if (GM->bIsMainMenu)
+		{
+			if (GM->bShowControlsOverlay)
+			{
+				GM->bShowControlsOverlay = false;
+			}
+			return;
+		}
+		if (const UWorld* W = GetWorld())
+		{
+			if (const USLInvestigationDirector* Campaign = W->GetSubsystem<USLInvestigationDirector>())
+			{
+				if (Campaign->ActiveEnding != ESLGameEnding::None)
+				{
+					return;
+				}
+			}
+		}
 		if (!GM->bPauseMenuOpen && bEvidenceCamRaised)
 		{
 			SetEvidenceCamRaised(false);
@@ -485,7 +560,7 @@ void ASLPlayerCharacter::TogglePauseMenu()
 	}
 }
 
-ASLDoorActor* ASLPlayerCharacter::FindFocusedDoor(float ReachCm) const
+AActor* ASLPlayerCharacter::FindFocusedInteractable(float ReachCm) const
 {
 	if (!EyeCamera || !GetWorld()) return nullptr;
 	const FVector Start = EyeCamera->GetComponentLocation();
@@ -496,23 +571,66 @@ ASLDoorActor* ASLPlayerCharacter::FindFocusedDoor(float ReachCm) const
 	Params.AddIgnoredActor(this);
 	if (GetWorld()->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, Params))
 	{
-		return Cast<ASLDoorActor>(Hit.GetActor());
+		return Hit.GetActor();
 	}
 	return nullptr;
+}
+
+ASLDoorActor* ASLPlayerCharacter::FindFocusedDoor(float ReachCm) const
+{
+	return Cast<ASLDoorActor>(FindFocusedInteractable(ReachCm));
+}
+
+ASLEvidenceActor* ASLPlayerCharacter::FindFocusedEvidence(float ReachCm) const
+{
+	return Cast<ASLEvidenceActor>(FindFocusedInteractable(ReachCm));
 }
 
 void ASLPlayerCharacter::TriggerInteract()
 {
 	if (IsGameplayInputBlocked()) return;
+
+	if (ASLEvidenceActor* Evidence = FindFocusedEvidence(240.0f))
+	{
+		FString Feedback;
+		Evidence->InteractCollect(this, Feedback);
+		return;
+	}
+
 	if (ASLDoorActor* Door = FindFocusedDoor(240.0f))
 	{
-		Door->ToggleDoor();
-		if (UGameInstance* GI = GetGameInstance())
+		USLInvestigationDirector* Campaign = GetWorld() ? GetWorld()->GetSubsystem<USLInvestigationDirector>() : nullptr;
+		if (Campaign && (Door->DoorId == TEXT("Front_FalseExit") || Door->DoorId == TEXT("Door_True_BasementExit") || Door->DoorId == TEXT("True_BasementExit")))
 		{
-			if (USLAudioEngine* Audio = GI->GetSubsystem<USLAudioEngine>())
+			FString ExitMsg;
+			const ESLGameEnding Outcome = Campaign->TryAttemptExit(Door->DoorId, ExitMsg);
+			if (Outcome != ESLGameEnding::None)
 			{
-				const FVector EyePos = EyeCamera ? EyeCamera->GetComponentLocation() : GetActorLocation();
-				Audio->PlaySpatialCue(GetWorld(), ESLProceduralSfx::DoorCreak, Door->GetActorLocation(), EyePos, 0.85f);
+				if (UGameInstance* GI = GetGameInstance())
+				{
+					if (USLAudioEngine* Audio = GI->GetSubsystem<USLAudioEngine>())
+					{
+						const FVector EyePos = EyeCamera ? EyeCamera->GetComponentLocation() : GetActorLocation();
+						Audio->PlaySpatialCue(GetWorld(), Outcome == ESLGameEnding::Deceived_Loop ? ESLProceduralSfx::FloorboardCreak : ESLProceduralSfx::UiTick,
+							Door->GetActorLocation(), EyePos, 0.90f);
+					}
+				}
+				return;
+			}
+			Campaign->ActiveNoteTitle = Door->DoorId.IsEmpty() ? TEXT("SEALED DOOR") : Door->DoorId;
+			Campaign->ActiveNoteBody = ExitMsg;
+			Campaign->NoteDisplayTimerSec = 4.0f;
+		}
+
+		if (Door->ToggleDoor())
+		{
+			if (UGameInstance* GI = GetGameInstance())
+			{
+				if (USLAudioEngine* Audio = GI->GetSubsystem<USLAudioEngine>())
+				{
+					const FVector EyePos = EyeCamera ? EyeCamera->GetComponentLocation() : GetActorLocation();
+					Audio->PlaySpatialCue(GetWorld(), ESLProceduralSfx::DoorCreak, Door->GetActorLocation(), EyePos, 0.85f);
+				}
 			}
 		}
 	}

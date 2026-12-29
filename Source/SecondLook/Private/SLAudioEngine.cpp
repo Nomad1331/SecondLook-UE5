@@ -66,6 +66,7 @@ bool USLAudioEngine::SynthesizeSfxPcm16(ESLProceduralSfx Cue, TArray<int16>& Out
 	case ESLProceduralSfx::FloorboardCreak: DurationSec = 0.34f; break;
 	case ESLProceduralSfx::UiTick:          DurationSec = 0.06f; break;
 	case ESLProceduralSfx::HouseAmbience:   DurationSec = 2.00f; break;
+	case ESLProceduralSfx::HeartbeatPulse:  DurationSec = 0.36f; break;
 	}
 
 	const int32 TotalSamples = FMath::Max(64, FMath::RoundToInt(DurationSec * static_cast<float>(SampleRateHz)));
@@ -124,6 +125,14 @@ bool USLAudioEngine::SynthesizeSfxPcm16(ESLProceduralSfx Cue, TArray<int16>& Out
 			// Continuous seamless fridge hum (60 Hz + 120 Hz) + faint rainy air hiss
 			const float Phase60 = 2.0f * PI * 60.0f * t;
 			Sample = (FMath::Sin(Phase60) * 0.16f + FMath::Sin(Phase60 * 2.0f) * 0.08f + NextNoise() * 0.05f);
+			break;
+		}
+		case ESLProceduralSfx::HeartbeatPulse:
+		{
+			const float Lub = FMath::Exp(-t * 26.0f) * FMath::Sin(2.0f * PI * 52.0f * t);
+			const float T2 = FMath::Max(0.0f, t - 0.14f);
+			const float Dub = (t >= 0.14f) ? FMath::Exp(-T2 * 28.0f) * FMath::Sin(2.0f * PI * 48.0f * T2) * 0.72f : 0.0f;
+			Sample = (Lub + Dub) * 0.75f;
 			break;
 		}
 		}

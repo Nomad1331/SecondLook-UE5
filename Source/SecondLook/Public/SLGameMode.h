@@ -20,6 +20,18 @@ public:
 	UPROPERTY(BlueprintReadWrite, Category = "SecondLook|UI")
 	bool bPauseMenuOpen = false;
 
+	UPROPERTY(BlueprintReadOnly, Category = "SecondLook|UI")
+	bool bIsMainMenu = false;
+
+	UPROPERTY(BlueprintReadOnly, Category = "SecondLook|UI")
+	bool bShowControlsOverlay = false;
+
+	UFUNCTION(BlueprintPure, Category = "SecondLook|UI")
+	bool IsMenuOverlayActive() const;
+
+	UFUNCTION(BlueprintPure, Category = "SecondLook|Save")
+	bool HasSavedProgress() const;
+
 	UFUNCTION(BlueprintCallable, Category = "SecondLook|Save")
 	bool SaveCurrentState();
 

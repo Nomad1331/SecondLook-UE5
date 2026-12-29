@@ -25,7 +25,8 @@ enum class ESLProceduralSfx : uint8
 	FootstepWood,
 	FloorboardCreak,
 	UiTick,
-	HouseAmbience
+	HouseAmbience,
+	HeartbeatPulse
 };
 
 /**

@@ -169,7 +169,7 @@
 
 ---
 
-## Phase 5 — Full 2.5+ Hour Replayable House Campaign, Investigation Puzzles & Endings
+## Phase 5 — Full 2.5+ Hour Replayable House Campaign, Investigation Puzzles & Endings *(Complete — Blind Audit PASS)*
 
 ### Brick 5.1 — 4-Act Household Evidence Investigation & Power/Lock Puzzle Loop
 - **Deliverables:** 4 distinct escalating Acts inside the shifting house (Act I: *Arrival & Breaker Restoration*; Act II: *Family Archive & Mirror Contradictions*; Act III: *Basement Flood & Unreliable Playback Clues*; Act IV: *Final Lockdown & True vs. False Exit*).

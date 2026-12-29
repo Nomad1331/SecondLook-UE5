@@ -20,6 +20,18 @@ FString FSLSaveSystem::SerializeToJson(const FSLSaveState& Data)
 	Root->SetNumberField(TEXT("run_seed"), Data.RunSeed);
 	Root->SetNumberField(TEXT("current_act"), Data.CurrentAct);
 	Root->SetNumberField(TEXT("evidence_keys"), Data.EvidenceKeysFound);
+	Root->SetNumberField(TEXT("secret_clues"), Data.SecretCluesFound);
+	Root->SetNumberField(TEXT("runs_completed"), Data.RunsCompleted);
+	Root->SetNumberField(TEXT("last_ending"), static_cast<int32>(Data.LastEnding));
+	Root->SetBoolField(TEXT("lockdown_disarmed"), Data.bLockdownDisarmed);
+	Root->SetBoolField(TEXT("resume_saved_run"), Data.bResumeSavedRun);
+
+	TArray<TSharedPtr<FJsonValue>> CollectedArr;
+	for (const FString& Id : Data.CollectedEvidenceIds)
+	{
+		CollectedArr.Add(MakeShared<FJsonValueString>(Id));
+	}
+	Root->SetArrayField(TEXT("collected_ids"), CollectedArr);
 
 	TSharedRef<FJsonObject> Habit = MakeShared<FJsonObject>();
 	Habit->SetNumberField(TEXT("closet_hides"), Data.HabitProfile.ClosetHideCount);
@@ -59,8 +71,32 @@ bool FSLSaveSystem::DeserializeFromJson(const FString& JsonStr, FSLSaveState& Ou
 	Root->TryGetNumberField(TEXT("run_seed"), OutData.RunSeed);
 	Root->TryGetNumberField(TEXT("current_act"), OutData.CurrentAct);
 	Root->TryGetNumberField(TEXT("evidence_keys"), OutData.EvidenceKeysFound);
+	Root->TryGetNumberField(TEXT("secret_clues"), OutData.SecretCluesFound);
+	Root->TryGetNumberField(TEXT("runs_completed"), OutData.RunsCompleted);
+	int32 EndingInt = 0;
+	if (Root->TryGetNumberField(TEXT("last_ending"), EndingInt))
+	{
+		OutData.LastEnding = static_cast<ESLGameEnding>(FMath::Clamp(EndingInt, 0, static_cast<int32>(ESLGameEnding::Assimilated_Caught)));
+	}
+	Root->TryGetBoolField(TEXT("lockdown_disarmed"), OutData.bLockdownDisarmed);
+	Root->TryGetBoolField(TEXT("resume_saved_run"), OutData.bResumeSavedRun);
+	OutData.CollectedEvidenceIds.Reset();
+	const TArray<TSharedPtr<FJsonValue>>* CollectedArr = nullptr;
+	if (Root->TryGetArrayField(TEXT("collected_ids"), CollectedArr) && CollectedArr)
+	{
+		for (const TSharedPtr<FJsonValue>& Val : *CollectedArr)
+		{
+			FString IdStr;
+			if (Val.IsValid() && Val->TryGetString(IdStr) && !IdStr.IsEmpty())
+			{
+				OutData.CollectedEvidenceIds.AddUnique(IdStr);
+			}
+		}
+	}
 	OutData.CurrentAct = FMath::Clamp(OutData.CurrentAct, 1, 4);
 	OutData.EvidenceKeysFound = FMath::Max(0, OutData.EvidenceKeysFound);
+	OutData.SecretCluesFound = FMath::Max(0, OutData.SecretCluesFound);
+	OutData.RunsCompleted = FMath::Max(0, OutData.RunsCompleted);
 
 	const TSharedPtr<FJsonObject>* HabitObj = nullptr;
 	if (Root->TryGetObjectField(TEXT("habit"), HabitObj) && HabitObj && HabitObj->IsValid())

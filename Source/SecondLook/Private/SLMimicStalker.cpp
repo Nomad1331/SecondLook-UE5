@@ -3,6 +3,7 @@
 #include "SLDvrRecorder.h"
 #include "SLGazePerceptionComponent.h"
 #include "SLGameMode.h"
+#include "SLInvestigationDirector.h"
 #include "SLPlayerCharacter.h"
 #include "SecondLook.h"
 
@@ -296,6 +297,15 @@ void ASLMimicStalker::StepStalkerAI(
 		}
 		const float AggroSpeed = UnseenAdvanceSpeedCmPerSec * (1.0f + AdaptationWeights.DarkStalkAggression * 0.35f);
 		SteerAlongWaypoints(DeltaTime, AggroSpeed);
+
+		// Ambush catch only triggers behind player / within tight proximity while unseen
+		if (FVector::Dist(GetActorLocation() + FVector(0.0f, 0.0f, 92.0f), ViewerEyeLoc) <= 95.0f && GetWorld())
+		{
+			if (USLInvestigationDirector* Campaign = GetWorld()->GetSubsystem<USLInvestigationDirector>())
+			{
+				Campaign->TriggerStalkerCatch();
+			}
+		}
 	}
 	else if (CurrentState == ESLMimicState::Retreat)
 	{
@@ -329,7 +339,7 @@ void ASLMimicStalker::Tick(float DeltaTime)
 	if (!World) return;
 
 	const ASLGameMode* GM = Cast<ASLGameMode>(UGameplayStatics::GetGameMode(World));
-	if (GM && GM->bPauseMenuOpen) return;
+	if (GM && GM->IsMenuOverlayActive()) return;
 
 	const ASLPlayerCharacter* Player = Cast<ASLPlayerCharacter>(UGameplayStatics::GetPlayerCharacter(World, 0));
 	if (!Player) return;
