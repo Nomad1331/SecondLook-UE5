@@ -3,6 +3,8 @@
 #include "SLBodycamCameraComponent.h"
 #include "SLDoorActor.h"
 #include "SLGameMode.h"
+#include "SLPerceptionDirector.h"
+#include "EngineUtils.h"
 
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -79,6 +81,25 @@ void ASLPlayerCharacter::BeginPlay()
 		if (USLAudioEngine* Audio = GI->GetSubsystem<USLAudioEngine>())
 		{
 			Audio->StartHouseAmbience(GetWorld());
+		}
+	}
+
+	if (FParse::Param(FCommandLine::Get(), TEXT("SLMirrorBench")) && GetWorld())
+	{
+		SetActorLocation(FVector(360.0f, 390.0f, 412.0f), false, nullptr, ETeleportType::TeleportPhysics);
+		if (APlayerController* PC = Cast<APlayerController>(GetController()))
+		{
+			PC->SetControlRotation(FRotator(1.0f, 90.0f, 0.0f));
+		}
+		for (TActorIterator<ASLDoorActor> It(GetWorld()); It; ++It)
+		{
+			if (ASLDoorActor* Door = *It)
+			{
+				if (Door->DoorId == TEXT("D_HallB_Bathroom"))
+				{
+					Door->SetDoorOpenFraction(0.88f, true);
+				}
+			}
 		}
 	}
 }
@@ -203,6 +224,14 @@ void ASLPlayerCharacter::Tick(float DeltaTime)
 			GammaBias);
 	}
 	LastFrameLookDelta = FVector2D::ZeroVector;
+
+	if (!bPaused && EyeCamera && GetWorld())
+	{
+		if (USLPerceptionDirector* Director = GetWorld()->GetSubsystem<USLPerceptionDirector>())
+		{
+			Director->TickDirector(DeltaTime, EyeCamera->GetComponentLocation(), EyeCamera->GetForwardVector(), this, true);
+		}
+	}
 
 	// Cadenced spatial footstep cues while moving on house floorboards
 	if (!bPaused && HorizSpeed > 45.0f)

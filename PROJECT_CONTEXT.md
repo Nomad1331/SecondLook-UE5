@@ -3,7 +3,7 @@
 > **Working Title:** *Second Look* (verified free of Steam *horror game* conflicts as of 2026-12-29; only an unrelated Steam utility overlay shares the phrase)  
 > **Genre:** Photorealistic First-Person Psychological & Bodycam Perception Horror  
 > **Engine:** Unreal Engine `5.9.0` (C++ Primary + Minimal Blueprints, Forward/Deferred SM6)  
-> **Status:** **Phase 2 Complete — Blind Audit PASS (`avg=8.78ms` `p95=9.38ms` `~113.8 FPS` DX12 @ 1080p, `9/9` tests PASS) — Entering Phase 3**
+> **Status:** **Phase 3 Complete — Blind Audit PASS (`26e285e3`, `Idle 10.03ms / MirrorActive 10.79ms` DX12 @ 1080p, `+0.12ms` GPU delta, `13/13` tests PASS) — Entering Phase 4**
 
 ---
 

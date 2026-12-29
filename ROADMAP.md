@@ -101,7 +101,7 @@
 
 ---
 
-## Phase 3 — Perception-Breaking House: Gaze Shifts & Lying Mirrors
+## Phase 3 — Perception-Breaking House: Gaze Shifts & Lying Mirrors *(Complete — Blind Audit PASS)*
 
 ### Brick 3.1 — Camera Frustum & Observer Lock Evaluator (`IsPlayerObserving`)
 - **Deliverables:** `USLGazePerceptionComponent` (computes view-cone dot product + line-of-sight occlusion + `WasRecentlyRendered` check across doors, portraits, props, and entities).

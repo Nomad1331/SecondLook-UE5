@@ -7,6 +7,9 @@ param(
     [string]$MapName = "/Game/Maps/L_SuburbanHouse",
     [double]$MaxAvgMs = 16.67,
     [double]$MaxP95Ms = 22.00,
+    [string]$ExtraGameArgs = "",
+    [string]$CsvLabel = "",
+    [switch]$CleanCsvDir,
     [switch]$SelfTest
 )
 
@@ -72,9 +75,13 @@ $env:TMP = "I:\Tools\Temp"
 $env:LOCALAPPDATA = "I:\Tools\LocalAppData"
 $env:UE_LocalDataCachePath = "I:\Tools\UE_DDC"
 
-if (Test-Path $CsvDir) {
+if (-not (Test-Path $CsvDir)) {
+    New-Item -ItemType Directory -Force -Path $CsvDir | Out-Null
+}
+if ($CleanCsvDir) {
     Get-ChildItem $CsvDir -Filter "*.csv" | Remove-Item -Force -ErrorAction SilentlyContinue
 }
+$ExistingCsvPaths = @(Get-ChildItem $CsvDir -Filter "*.csv" -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName)
 
 $Args = @(
     "`"$UProject`"",
@@ -89,6 +96,9 @@ $Args = @(
     "-ExecCmds=`"r.VSync 0, t.MaxFPS 0, csvprofile EXITONCOMPLETION, csvprofile FRAMES=150`"",
     "-abslog=`"$ProjectRoot\Saved\Logs\FrameBudget.log`""
 )
+if (-not [string]::IsNullOrWhiteSpace($ExtraGameArgs)) {
+    $Args += $ExtraGameArgs
+}
 
 $Proc = Start-Process -FilePath $UeExe -ArgumentList $Args -PassThru
 $Deadline = (Get-Date).AddSeconds(90)
@@ -101,10 +111,20 @@ if (-not $Proc.HasExited) {
     exit 1
 }
 
-$CsvFile = Get-ChildItem $CsvDir -Filter "*.csv" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+$CsvFile = Get-ChildItem $CsvDir -Filter "*.csv" -ErrorAction SilentlyContinue |
+    Where-Object { $ExistingCsvPaths -notcontains $_.FullName } |
+    Sort-Object LastWriteTime -Descending | Select-Object -First 1
+if (-not $CsvFile) {
+    $CsvFile = Get-ChildItem $CsvDir -Filter "*.csv" -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+}
 if (-not $CsvFile) {
     Write-Error "Missing CSV profile under $CsvDir"
     exit 1
+}
+if (-not [string]::IsNullOrWhiteSpace($CsvLabel)) {
+    $PrefixedName = "$($CsvLabel)_$($CsvFile.Name)"
+    Get-ChildItem $CsvDir -Filter "$($CsvLabel)_*.csv" -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+    $CsvFile = Move-Item -Path $CsvFile.FullName -Destination (Join-Path $CsvDir $PrefixedName) -PassThru
 }
 
 # Parse CSV directly by index (robust against duplicate non-FrameTime profiler headers like FMsgLogf/FMsgLogfCount)
