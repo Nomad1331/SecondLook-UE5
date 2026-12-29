@@ -1,0 +1,230 @@
+# SECOND LOOK — UE 5.9 Master Production Roadmap
+
+> Structured execution roadmap divided into **Pre-Phase 0 + 7 Build Phases (Phase 0 – Phase 6)** and subdivided into **28 atomic Bricks**.  
+> **Rule:** **No code/asset build work begins until this planning repository is approved.**  
+> Every Brick defines exact **Deliverables**, **Acceptance Criteria**, **Verification Gate**, and explicit **`KNOWN-BAD-RED`** negative controls.  
+> Every Phase concludes with an independent **Blind Audit Gate** (plus mid-phase Blind Audits on designated high-risk Bricks `0.4`, `1.3`, `2.4`, `3.4`, `4.5`, `5.4`, `6.4`).  
+> Live technical specs live in [`PROJECT_CONTEXT.md`](./PROJECT_CONTEXT.md), market/monetization targets in [`COMMERCIAL_MARKET_REPORT.md`](./COMMERCIAL_MARKET_REPORT.md), and the append-only ledger in [`CHANGELOG.md`](./CHANGELOG.md).
+
+---
+
+## Pre-Phase 0 — Planning, Market Research & Repo Initialization *(Current Stage)*
+- Initialize isolated standalone git repository in `I:\Career\SecondLook_UE5`, install UE 5.9 + gamedev skills into `.agents/skills/`, enforce `.gitignore`, create `ROADMAP.md`, `PROJECT_CONTEXT.md`, `CHANGELOG.md`, `COMMERCIAL_MARKET_REPORT.md`, run Blind Audit on planning docs, and push initial planning commit to `Nomad1331/SecondLook-UE5`.
+- **Gate:** `git rev-parse --show-toplevel` equals `I:/Career/SecondLook_UE5`; zero UE binaries/code started yet; Blind Audit Verdict = `PASS`.
+
+---
+
+## Phase 0 — UE 5.9 Project Scaffold, 60 FPS Profile Harness & Validation Gate
+
+### Brick 0.1 — Clean C++ UE 5.9 Module & I: Drive Config
+- **Deliverables:** `SecondLook.uproject`, `Source/SecondLook/SecondLook.Build.cs`, `Config/DefaultEngine.ini`, `Config/DefaultInput.ini`, `Config/DefaultGame.ini`, `Scripts/SyncEnginePacks.ps1`.
+- **Acceptance Criteria:** `r.Shadow.Virtual.Enable=0`, `EngineAssociation` valid for `I:\Tools\UE_5.9_Src`, DDC routed to `I:\Tools\UE_DDC`, `Scripts/SyncEnginePacks.ps1` syncs local `StarterContent`/`Mannequins`.
+- **Verification Gate:** `Build.bat SecondLookEditor Win64 Development -NoUBA -NoAdaptiveUnity -DisableAdaptiveUnity` exits `0`.
+- **KNOWN-BAD-RED:** Temporary invalid `#include` or missing module dependency triggers UBT non-zero failure (reverted immediately).
+
+### Brick 0.2 — Core Character, GameMode & Enhanced Input Mapping Skeleton
+- **Deliverables:** `SLGameMode`, `SLPlayerCharacter`, `SLPlayerController`, `SLSaveSystem` (atomic `.tmp`/`.bak`/`.json` + `SaveVersion` check).
+- **Acceptance Criteria:** Uses `TObjectPtr<T>` + `UPROPERTY()`, loads clean empty test map with 0 log warnings, atomic save passes corruption recovery test.
+- **Verification Gate:** Headless `UnrealEditor-Cmd -ExecCmds="Automation RunTests SecondLook.Core; Quit"` exits `0`.
+- **KNOWN-BAD-RED:** Corrupted primary save falls back to `.bak`; JSON with future `SaveVersion=999` MUST be rejected (`false`).
+
+### Brick 0.3 — Modular `DataValidation` & CI Log Hygiene Check
+- **Deliverables:** `Scripts/RunSLPipeline.ps1` (chains build, `-run=DataValidation`, automation tests, and log warning scanner).
+- **Acceptance Criteria:** Automated scanner asserts `0` `Error:`, `0` `MapCheck: Warning`, and `0` `missing usage flag` warnings.
+- **Verification Gate:** `pwsh/powershell -File Scripts/RunSLPipeline.ps1 -SkipCapture`.
+- **KNOWN-BAD-RED:** Self-test mode feeds a synthetic log containing `missing usage flag` and asserts scanner exits non-zero.
+
+### Brick 0.4 — 60+ FPS Baseline Frame-Budget Profiler *(High-Risk Gate Brick)*
+- **Deliverables:** `Scripts/CheckFrameBudget.ps1` (`csvprofile` parser or headless GPU/frame-time sampler targeting `<= 16.67ms` frame average & p95 in `L_BenchmarkHouse`).
+- **Acceptance Criteria:** Measures idle + flashlight sweep across test corridor at `1920x1080` (`< 16.67ms` average).
+- **Verification Gate:** Timed capture run produces frame-time summary under `16.67ms` and clean log.
+- **KNOWN-BAD-RED:** Injecting a synthetic `25.0ms` frame sample into `CheckFrameBudget.ps1 -SelfTest` fails gate (`exit 1`).
+
+### Phase 0 Blind Audit Gate
+- Fresh `blind-audit` agent verifies Brick `0.1–0.4` logs, C++ GC hygiene, frame-budget gate `KNOWN-BAD-RED`, and append-only `CHANGELOG.md`.
+
+---
+
+## Phase 1 — Modern Suburban House Architecture & Photorealistic PBR Atmosphere
+
+### Brick 1.1 — Architectural Floorplan Blueprint & Blocking Loop
+- **Deliverables:** `RawAssets/house_layout_spec.json` + Blender headless architectural shell (`SM_SL_HouseShell`, `SM_SL_BasementStairs`, interior wall segments with doorways, window cutouts, baseboards).
+- **Acceptance Criteria:** 11 interconnected rooms (`Foyer, LivingRoom, Kitchen, Dining, HallwayA/B, Bathroom, MasterBedroom, Closet, Study, FloodedBasement`) with zero overlapping geometry or capsule navigation gaps (`Capsule r=30cm` passes every doorway).
+- **Verification Gate:** Nav/collision sweep script confirms continuous walkable paths across all 3 levels.
+- **KNOWN-BAD-RED:** Deliberately blocking doorway `< 55cm` fails clearance assertion.
+
+### Brick 1.2 — Grounded Interior Props & Interactive Door Hinges
+- **Deliverables:** Headless Blender photorealistic props (`SM_SL_Door`, `SM_SL_ClosetSlattedDoor`, `SM_SL_BreakerBox`, `SM_SL_MirrorFrame`, `SM_SL_Nightstand`, `SM_SL_PictureFrame`, `SM_SL_DiningTable`, `SM_SL_Bathtub`) + `ASLDoorActor` with smooth physics/spring push & crack-peek (`E`).
+- **Acceptance Criteria:** Doors swing `0..105 deg` with hinged collision, peek crack at `18 deg`, clean UV cube projections + `StarterContent`/CC0 PBR textures.
+- **Verification Gate:** Automation test verifies door hinge sweep bounds & collision disable/enable during open/close.
+- **KNOWN-BAD-RED:** Setting max hinge angle `> 120 deg` or negative open fraction fails bounds test.
+
+### Brick 1.3 — *Unrecord*-Calibrated Lighting, Dust Niagara & Zero-Warning Shaders *(High-Risk Gate Brick)*
+- **Deliverables:** `Scripts/BuildHouseLevel.py` (`L_MainMenu`, `L_SuburbanHouse`), custom house PBR materials (`used_with_skeletal_mesh`/`Nanite` flags clean), Niagara drifting dust motes emitter, realistic exposure PostProcessVolume.
+- **Acceptance Criteria:** `MapCheck: 0 Error(s), 0 Warning(s)`, single shadow-casting flashlight + practical warm tungsten/flickering bathroom bulbs, average frame time `<= 16.67ms` at `1080p`.
+- **Verification Gate:** HighRes captures from Foyer, Hallway, Bathroom, Kitchen, Basement inspected visually via `read_file` + `CheckFrameBudget.ps1`.
+- **KNOWN-BAD-RED:** Enabling `VSM` or adding `> 4` shadow-casting lights in self-check triggers frame-budget failure.
+
+### Phase 1 Blind Audit Gate
+- Fresh `blind-audit` inspects all 5 room captures, architectural lighting realism, `DataValidation`, and `<16.67ms` FPS verification.
+
+---
+
+## Phase 2 — *Unrecord* Eye-View, On-Demand Evidence Cam & Binaural House Audio
+
+### Brick 2.1 — Natural Eye-View Inertial Locomotion & Flashlight Sway
+- **Deliverables:** `USLBodycamCameraComponent` (spring-lag eye inertia, breath/walk gait sway, separate dampened flashlight rotation lag, accessibility `bReduceHeadBob` option).
+- **Acceptance Criteria:** Flashlight follows aim with subtle realistic `~60–110ms` shoulder inertia; zero motion sickness spikes; `bReduceHeadBob` zeros oscillation cleanly.
+- **Verification Gate:** Automation test asserts spring convergence and `bReduceHeadBob == true` clamping.
+- **KNOWN-BAD-RED:** Infinite oscillation (`Damping <= 0`) fails stability test within `120` simulated frames.
+
+### Brick 2.2 — On-Demand Evidence Cam (`[RMB]` Sensor Pass & Lens Post-Process)
+- **Deliverables:** `Materials/M_SL_BodycamLens` (subtle barrel lens warp, natural digital sensor grain, restrained chromatic aberration, timestamp overlay `REC ●`) toggled smoothly on `[RMB]` hold.
+- **Acceptance Criteria:** Eye-view stays clean (`0` digital borders); holding `[RMB]` smoothly brings up the sensor viewfinder within `0.18s` and enables `CamOnly` actor visibility flag.
+- **Verification Gate:** Side-by-side PIE screenshots (`EyeView.png` vs `EvidenceCamRaised.png`) visually verified via `read_file`.
+- **KNOWN-BAD-RED:** Leaving `CamOnly` entities visible while `bEvidenceCamRaised == false` fails visibility state test.
+
+### Brick 2.3 — Spatial Binaural Audio & Dynamic House Mix (`BVPAudio` -> `SLAudioEngine`)
+- **Deliverables:** `USLAudioEngine` (SFX pools w/ pitch variation, floorboards creaks, rain on glass, distant fridge hum, flashlight click, door latch, audio occlusion trace lowering volume/LPF across closed doors/walls, music/ambience ducking).
+- **Acceptance Criteria:** Zero audio clipping (`<= -1 dB` headroom), wall occlusion visibly/measurably attenuates corridor footsteps behind closed doors.
+- **Verification Gate:** Unit test for occlusion attenuation factor & buffer generation (`0 NaNs`, bounded PCM peak).
+- **KNOWN-BAD-RED:** Occlusion coefficient with closed solid wall returning `1.0` (unattenuated) fails gate.
+
+### Brick 2.4 — Zero-Clutter Diegetic HUD, Pause Menu & Multi-Aspect Anchors *(High-Risk Gate Brick)*
+- **Deliverables:** `ASLHUD` (minimalist eye-view: zero persistent health/stamina bars; subtle context `[E]` prompt; sensor `REC ●` frame only when cam raised; anchored Pause/Settings/Gamma/Accessibility menu with clickable & keyboard focus).
+- **Acceptance Criteria:** Clean across `1280x720`, `1920x1080`, and `2560x1080` ultrawide with zero overlapping elements; pauses input cleanly when open.
+- **Verification Gate:** Automated resolution sweep captures at `720p` and `1080p` inspected via `read_file`.
+- **KNOWN-BAD-RED:** Firing interact or raising cam while Pause Menu is open must be blocked cleanly in test.
+
+### Phase 2 Blind Audit Gate
+- Fresh `blind-audit` verifies Eye-View vs Evidence-Cam separation, occlusion audio math, resolution captures, and append-only `CHANGELOG.md`.
+
+---
+
+## Phase 3 — Perception-Breaking House: Gaze Shifts & Lying Mirrors
+
+### Brick 3.1 — Camera Frustum & Observer Lock Evaluator (`IsPlayerObserving`)
+- **Deliverables:** `USLGazePerceptionComponent` (computes view-cone dot product + line-of-sight occlusion + `WasRecentlyRendered` check across doors, portraits, props, and entities).
+- **Acceptance Criteria:** `Direct Observe` (`dot >= 0.616` / `±52 deg` + clear LOS) and `Peripheral Guard` (`0.25 <= dot < 0.616`) both hold state locked; transitions strictly to unobstructed-shiftable (`false`) only when `dot < 0.25` OR wall-occluded (`unrendered`).
+- **Verification Gate:** Headless automation test covering direct stare, oblique glance, and wall-blocked cases.
+- **KNOWN-BAD-RED:** Any perception mutator attempting to fire while `IsPlayerObserving() == true` is blocked and tested with a deliberate attempt.
+
+### Brick 3.2 — Look-Away Doorway, Hallway & Portrait Contradiction System
+- **Deliverables:** `ASLAnomalyProp` (swaps portrait faces, shifts chair positions, elongates `HallwayA` / `HallwayB` stretch trigger cleanly out-of-sight, silently opens/latches unlocked `ASLDoorActor` behind player after cooldown).
+- **Acceptance Criteria:** Every state change logs telemetry cleanly, maintains valid physics nav clearance, and NEVER snaps/teleports while observed.
+- **Verification Gate:** Scripted camera pan + return PIE capture proves hallway door/portrait state changed while unseen.
+- **KNOWN-BAD-RED:** Enabling `AllowSwapWhileWatched = true` in self-test fails `ObserverLock` invariant test.
+
+### Brick 3.3 — Lying Mirror Capture System (`ASLLyingMirror`)
+- **Deliverables:** `ASLLyingMirror` using `USceneCaptureComponent2D` at capped `512x512` (updates only when mirror is visible & near player `<= 700cm` to protect `60 FPS`!) with selective `ShowOnlyActors` / `HiddenActors` list so mirror reflections reveal `MirrorOnly` entities/open doors contradicting the real room behind Kael.
+- **Acceptance Criteria:** Mirror FPS impact `<= 1.8 ms` GPU when active (`0 ms` when player leaves bathroom/hallway); visually authentic contradiction when captured facing mirror vs turning around.
+- **Verification Gate:** Dual PIE capture (`FacingMirror_ShowsFigure.png` vs `TurnedAround_EmptyHall.png`) + `CheckFrameBudget.ps1`.
+- **KNOWN-BAD-RED:** Running `SceneCapture` every frame when `Dist > 800cm` or at `2048x2048` fails frame-budget guard.
+
+### Brick 3.4 — Perception Escalation Director *(High-Risk Gate Brick)*
+- **Deliverables:** `USLPerceptionDirector` (coordinates anomaly pacing `Tension 0.0 -> 1.0`, cooldowns preventing spam, ensures anomaly density rises organically over play sessions without cheap jumpscares every 10 seconds).
+- **Acceptance Criteria:** Enforces minimum cooldown between hallway shifts, escalates across 4 Tension Acts cleanly.
+- **Verification Gate:** Deterministic state-machine simulation tests covering Act `1 -> 4` escalation and cooldown limits.
+- **KNOWN-BAD-RED:** Triggering two major anomalies within `2.0s` cooldown fails director pacing assertion.
+
+### Phase 3 Blind Audit Gate
+- Fresh `blind-audit` verifies `ObserverLock` invariance, mirror reflection captures, FPS impact `<= 16.67ms`, and `KNOWN-BAD-RED` results.
+
+---
+
+## Phase 4 — Unreliable Bodycam DVR Buffer (`[R]` Playback) & Habit-Learning Mimic AI
+
+### Brick 4.1 — Rolling 12-Second Bodycam DVR Frame/State Buffer (`USLDvrRecorder`)
+- **Deliverables:** `USLDvrRecorder` (`USceneCaptureComponent2D` writing `640x360` low-overhead frames into a `48`-slot Texture/RenderTarget ring every `0.25s` ONLY while recording or passive low-FPS background capture, plus crisp handheld playback LCD overlay on `[R]`).
+- **Acceptance Criteria:** Player can hold `[R]` and scrub `[A/D]` or wheel backward/forward across the last 12 seconds of captured footage with near-zero allocation GC spikes (`Pool` pre-allocated ring).
+- **Verification Gate:** Memory-allocation & circular wrap-around unit tests (`48 -> 96 frames` zero leak).
+- **KNOWN-BAD-RED:** Out-of-bounds scrub index (`< 0` or `>= RingSize`) must clamp safely; disabling ring overwrite fails loop test.
+
+### Brick 4.2 — `PlaybackOnly` Contradictions & Future/Clue Footage
+- **Deliverables:** `bVisibleInLiveEye`, `bVisibleInEvidenceCam`, `bVisibleInPlaybackBuffer` visibility matrix across entities & environment props; planted playback anomalies (e.g., silhouette standing behind player `3s` ago, unlocked safe code scribbled on hallway wall only visible on tape, predictive glimpse inside closet player hasn't opened yet).
+- **Acceptance Criteria:** Player's eyes show clean empty room, Evidence Cam `[RMB]` / `[R]` Scrub reveals contradiction cleanly with readable silhouette contrast.
+- **Verification Gate:** Live EYE vs `[R]` DVR SCRUB screenshot pair inspected via `read_file` confirming divergent entity visibility.
+- **KNOWN-BAD-RED:** Leaking `PlaybackOnly` actor into Live Eye pass fails render visibility channel test.
+
+### Brick 4.3 — Humanoid Mimic Stalker ("The Thing That Looks Human")
+- **Deliverables:** `ASLMimicStalker` (`SKM_Manny_Simple` dark coat/silhouette shader with uncanny subtle head-tilt & stillness animations; states `DormantObserve -> UncannyLurk -> BreathMimic -> CornerAmbush -> Retreat`).
+- **Acceptance Criteria:** Freezes/stares silently when watched directly (`ObserveFreeze`); advances only in darkness/unseen corridors (`dot < 0.25`); triggers recorded-player-footstep lure behind closed doors; never pops up in bright harsh close-ups.
+- **Verification Gate:** AI perception + stare-freeze + movement-while-unseen automation test + dark corridor silhouette screenshot.
+- **KNOWN-BAD-RED:** Mimic advancing while player stares directly at it (`ObserveDot > 0.7`, illuminated by flashlight) fails state assertion.
+
+### Brick 4.4 — Habit Telemetry & Adaptation Engine (`FSLHabitProfile`)
+- **Deliverables:** Tracks `ClosetHideCount`, `DarknessWaitSec`, `RoomStaySeconds`, `PlaybackSpamCount` persisted per run; drives Stalker tactical choices (checks repeatedly used closet first, plants fake doorway on over-trusted route, forces player to adapt hiding spots).
+- **Acceptance Criteria:** Clear adaptive divergence verified between `ClosetCamper` vs `RovingExplorer` simulated telemetry traces.
+- **Verification Gate:** Automation tests asserting habit weight thresholds & adaptation triggers.
+- **KNOWN-BAD-RED:** Constant `HabitScore == 0` when `ClosetHideCount == 4` fails adaptation check.
+
+### Brick 4.5 — Integrated Bodycam-vs-Reality Playtest Loop *(High-Risk Gate Brick)*
+- **Deliverables:** End-to-end PIE test script exercising Move -> Look Away Door Shift -> Mirror Contradiction -> `[R]` DVR Scrub Discovery -> Closet Bait Survival.
+- **Acceptance Criteria:** Zero crashes, zero log warnings, `< 16.67ms` frame time even during active DVR scrubbing.
+- **Verification Gate:** Integrated showcase capture + `CheckFrameBudget.ps1` + automated playthrough check.
+- **KNOWN-BAD-RED:** Triggering DVR playback inside a room with active `SceneCapture` mirror simultaneously must remain `< 16.67ms` (or staggered ticks enforced).
+
+### Phase 4 Blind Audit Gate
+- Fresh `blind-audit` audits DVR ring memory safety, `PlaybackOnly` channel isolation, Stalker freeze/adaptation logic, and all Phase 4 captures.
+
+---
+
+## Phase 5 — Full 2.5+ Hour Replayable House Campaign, Investigation Puzzles & Endings
+
+### Brick 5.1 — 4-Act Household Evidence Investigation & Power/Lock Puzzle Loop
+- **Deliverables:** 4 distinct escalating Acts inside the shifting house (Act I: *Arrival & Breaker Restoration*; Act II: *Family Archive & Mirror Contradictions*; Act III: *Basement Flood & Unreliable Playback Clues*; Act IV: *Final Lockdown & True vs. False Exit*).
+- **Acceptance Criteria:** Progression ties organically to Bodycam + Observation clues (e.g., Breaker combination only legible on DVR playback reflection; False Front Door reveals Mimic silhouette when inspected with `[RMB]` / `[R]` while True `FloodedBasement` Exit holds steady!).
+- **Verification Gate:** Automated progression graph test verifying all 4 Acts unlock without soft-locks.
+- **KNOWN-BAD-RED:** Attempting to escape via False Front Door with unverified clues triggers `MimicTrap` state instead of `Victory`.
+
+### Brick 5.2 — Replayability, Randomized Anomaly Seed & Dynamic Dialogue/Notes
+- **Deliverables:** Seeded anomaly table (`FSLRunSeed`) shuffling initial breaker clues, haunted portrait positions, mirror triggers, and Mimic favorite ambush rooms + readable analog case notes/photos (`Zero immersion-breaking floating waypoints`).
+- **Acceptance Criteria:** Two distinct seeds (`Seed 101` vs `Seed 202`) measurably alter anomaly/clue locations cleanly; supports `>= 3` distinct endings (`Escaped Witness`, `Fell For False Door`, `Uncanny Doubt / Secret Evidence Ending`).
+- **Verification Gate:** Seed determinism & divergence test + ending branch matrix unit tests.
+- **KNOWN-BAD-RED:** Identical clue placement across swapped seeds fails shuffle check.
+
+### Brick 5.3 — Minimalist Diegetic Audio/Visual Sanity & Stamina Polish
+- **Deliverables:** Subtle heartbeat/breathing mix ramping smoothly during Stalker proximity, vignette pulse when caught lying to yourself, clean game-over instant-retry flow (`< 1.5s` reset preserving `HabitProfile` commentary!).
+- **Acceptance Criteria:** Zero cheap static UI screamers; quick retry cleanly resets dynamic actors & DVR buffer without memory leaks.
+- **Verification Gate:** 5 consecutive GameOver -> Reset cycles verify zero stale actor leaks & stable heap/tick timings.
+- **KNOWN-BAD-RED:** Residual DVR frames surviving across Run Reset fails buffer hygiene test.
+
+### Brick 5.4 — Complete Playthrough Validation (`2.5+ Hour` Structure Check) *(High-Risk Gate Brick)*
+- **Deliverables:** Automated full-campaign soak test (`PlaythroughSoak` simulating Acts I–IV, multiple endings, saves/loads, settings persistence) + playtest pacing notes (`game-loop` skill).
+- **Acceptance Criteria:** Replay loop + 3 endings + investigation clues target **2.5–3.5 hours** total engagement across Acts I–IV and replays (safely past Steam's 2-hour refund threshold!).
+- **Verification Gate:** Full automation suite PASS + Blind Playtest Critic simulated playthrough review.
+- **KNOWN-BAD-RED:** Short-circuiting Act IV exit before Act II/III evidence collection fails campaign gate check.
+
+### Phase 5 Blind Audit Gate
+- Fresh `blind-audit` audits full Act I–IV loop, ending logic, buffer cleanup, and pacing against Steam 2-hour refund threshold.
+
+---
+
+## Phase 6 — Shipping Optimization, Multi-Res QA, SteamPipe Prep & Marketing Capture Kit
+
+### Brick 6.1 — Multi-Resolution UI & Accessibility Verification Sweep
+- **Deliverables:** Captures at `1280x720`, `1920x1080`, `2560x1080` across Main Menu, Eye-View, Evidence Cam, DVR Scrub, and Pause UI.
+- **Acceptance Criteria:** Zero clipped prompts, legible DVR timecode across all ratios, working `bReduceHeadBob` and gamma/sensitivity sliders.
+- **Verification Gate:** Visual inspection via `read_file` of all resolution matrix screenshots.
+- **KNOWN-BAD-RED:** Overflowing fixed pixel anchor offscreen at `1280x720` fails visual & anchor check.
+
+### Brick 6.2 — Win64 Shipping Cook, Pak Packaging & Standalone Launch Smoke
+- **Deliverables:** `Scripts/PackageShipping.ps1` (`UnrealEditor-Cmd -run=DataValidation` + `RunUAT BuildCookRun -platform=Win64 -clientconfig=Shipping -build -cook -stage -pak -archive -archivedirectory=Builds`).
+- **Acceptance Criteria:** Clean `BUILD SUCCESSFUL`, self-contained `.exe` + `.pak/.utoc/.ucas` under `Builds/Windows/`, standalone launch reaches `L_MainMenu` & enters `L_SuburbanHouse` cleanly at **`60+ FPS`** with zero missing asset errors.
+- **Verification Gate:** Development smoke binary `-abslog` asserts `LoadMap(/Game/Maps/L_SuburbanHouse)` & zero `Error:`/`Fatal error:`, plus Shipping `.exe` end-to-end launch verification.
+- **KNOWN-BAD-RED:** Omitting `L_SuburbanHouse` from cook map list in a dry-run test fails smoke map check.
+
+### Brick 6.3 — SteamPipe Build Scripts & Pre-Launch Validation (`steam-publish`)
+- **Deliverables:** `Steam/app_build.vdf`, `Steam/depot_build_win64.vdf` (placeholder IDs cleanly documented), `Scripts/CheckSteamSetup.ps1` running `.agents/skills/steam-publish/scripts/check_steam_build.py`.
+- **Acceptance Criteria:** `check_steam_build.py` returns `0` errors on `.vdf` structure; zero credentials or tokens tracked in git.
+- **Verification Gate:** `python .agents/skills/steam-publish/scripts/check_steam_build.py ...`.
+- **KNOWN-BAD-RED:** Script with missing `Depots` block fails `check_steam_build.py` non-zero.
+
+### Brick 6.4 — Viral 15-Second TikTok / Trailer Capture Kit & Final Ship Audit *(High-Risk Gate Brick)*
+- **Deliverables:** Automated camera/action capture script producing high-FPS showcase clips/frames of the top 4 viral hooks (*Hallway Door Shift*, *Lying Bathroom Mirror*, *DVR Scrub Silhouette Behind Shoulder*, *False Front Door Reveal*) + updated `README.md`, `CHANGELOG.md`, and clean `git push`.
+- **Acceptance Criteria:** Every log clean (`0` errors, `0` warnings), all showcase clips legible at mobile portrait (`9:16`) crop + `16:9` Steam store page format.
+- **Verification Gate:** Final Blind Audit Verdict = `PASS`.
+- **KNOWN-BAD-RED:** Any unverified file, stale screenshot, or skipped test blocks release sign-off.
+
+### Final Phase 6 Blind Audit Gate
+- Independent `blind-audit` issues final Ship Sign-Off across Shipping build, logs, FPS verification, `.vdf` checks, screenshots, and `CHANGELOG.md`.

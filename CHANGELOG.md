@@ -1,0 +1,12 @@
+# CHANGELOG — Second Look (UE 5.9)
+
+> **Policy:** Strictly append-only ledger tracking every planning, documentation, skill, architectural, gameplay, build, test, and Blind Audit milestone in chronological order. Never rewrite or delete prior dated entries.
+
+---
+
+## 2026-12-29 — Pre-Phase 0: Concept Lock, Market Research, UE 5.9 Skills & Planning Repository Setup
+- **Title & Concept Lock:** Selected **`Second Look`** after verifying `The Unfamiliars` already exists on Steam (`MixoNat`) and confirming zero Steam *horror game* conflicts for `Second Look`. Locked gameplay vision combining *Unrecord*-style natural human eye-view, on-demand Evidence Camera (`[RMB]`) & scrubbable 12-second DVR buffer (`[R]` + `A/D`/Wheel), look-away environment contradictions, lying mirrors, and a habit-learning humanoid Mimic stalker inside one dense 11-room modern suburban house (`60+ FPS` target).
+- **Market & Competitor Research (`COMMERCIAL_MARKET_REPORT.md`):** Documented verified 2024–2026 Steam indie horror benchmarks (`VG Insights`, `GameDiscoverCo`, `Chris Zukowski`, `DON'T SCREAM`, `The Exit 8`, `No, I'm not a Human`, `Unrecord`), pricing strategy (`$9.99` over `$4.99`), 2-hour refund mitigation (`2.5–3.5h` multi-ending seed loop), Steam Next Fest thresholds (`>= 1,000` warm wishlists), and free main-page Demo vs Prologue funneling.
+- **Installed 28 Agent Skills (`.agents/skills/`):** Integrated 6 `awesome-gamedev-agent-skills` Unreal Engine 5.9 guides (`unreal-cpp-gameplay`, `unreal-enhanced-input`, `unreal-behavior-trees`, `unreal-niagara`, `unreal-blueprints`, `unreal-packaging`) plus `puzzle`, `prototype-fast`, 19 discipline/workflow skills, and a project-dedicated read-only [`blind-audit`](.agents/skills/blind-audit/SKILL.md) protocol.
+- **Planning Infrastructure Initialized:** Created standalone isolated repo `I:\Career\SecondLook_UE5` with [`.gitignore`](.gitignore), [`PROJECT_CONTEXT.md`](PROJECT_CONTEXT.md), [`ROADMAP.md`](ROADMAP.md) (Pre-Phase 0 + 7 Build Phases `0–6` / `28` Bricks with explicit `KNOWN-BAD-RED` & Blind Audit gates), [`COMMERCIAL_MARKET_REPORT.md`](COMMERCIAL_MARKET_REPORT.md), [`README.md`](README.md), and [`CHANGELOG.md`](CHANGELOG.md). Strictly held zero C++/asset build generation pending user sign-off on the complete plan.
+- **Pre-Phase 0 Blind Audit Gate (`d3d223a3`):** Audited isolated repo `I:\Career\SecondLook_UE5` (`88` staged files, `0` secrets, `0` C:/UE builds started prematurely, consistent `28` Bricks / `3` levels / `11` rooms / `$9.99` economics / `28` skills); issued **PASS**.

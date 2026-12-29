@@ -1,0 +1,81 @@
+# Project Context — SECOND LOOK (UE 5.9)
+
+> **Working Title:** *Second Look* (verified free of Steam *horror game* conflicts as of 2026-12-29; only an unrelated Steam utility overlay shares the phrase)  
+> **Genre:** Photorealistic First-Person Psychological & Bodycam Perception Horror  
+> **Engine:** Unreal Engine `5.9.0` (C++ Primary + Minimal Blueprints, Forward/Deferred SM6)  
+> **Status:** **Pre-Production Planning Complete (Zero game code written yet — awaiting planning sign-off before Phase 0)**
+
+---
+
+## 1. Core Creative Vision & Differentiation
+
+> *"Don't trust what you saw the first time. Don't trust the recording either."*
+
+### The Three-Layer Psychological Hook (`A + B + C`)
+1. **Natural *Unrecord* Eye-View + On-Demand Evidence Camera:**
+   - By default, the player explores through realistic human vision (subtle handheld inertia, natural dark-room eye adaptation, crisp narrow flashlight cone, minimal HUD).
+   - Raising the **Evidence Cam (`[RMB]`)** or reviewing the **12-second DVR ring (`[R]`)** switches perspective to a chest/handheld wide-angle bodycam sensor—creating an unforgettable contrast between **what your eyes think is in the room** and **what the camera / mirror actually captures**.
+2. **Perception-Breaking House (`Look-Away Rules` & `Lying Mirrors`):**
+   - **Observer Lock:** Objects and entities stared at directly (`dot >= 0.616` / `±52 deg` cone with LOS) behave completely normally. `0.25 <= dot < 0.616` acts as a peripheral hysteresis guard (stays locked so objects never pop near screen edges).
+   - **Peripheral Shift:** Look away from an unlatched doorway, portrait, or hallway length (`dot < 0.25` OR occluded/unrendered), and subtle impossible state mutations occur silently behind you—never popping visibly on screen.
+   - **Contradicting Reflections & Playback:** Mirrors (`SceneCapture2D`) and DVR playback selectively reveal `MirrorOnly` / `PlaybackOnly` entities standing directly behind your shoulder or hidden inside your favorite closet.
+3. **"The Thing That Looks Human" (`Habit-Learning Mimic Stalker`):**
+   - An unsettling human-proportioned figure hiding at corridor edges, seated silently in dark chairs, or peeking behind half-open doors.
+   - **Anti-Uncanny-Valley Rule:** Never illuminated harshly at close range with stiff talking facial morphs; sculpted through silhouette lighting, backlit doorframes, peripheral motion, and grainy sensor playback.
+   - **Behavioral Deception:** Tracks `HabitTelemetry` (`ClosetHideCount`, `RoomCampSeconds`, `BacktrackCount`, `PlaybackScrubCount`). If you camp a closet twice, it inspects the closet beside yours to bait panic—or waits in the doorway of the room you assume is "safe." Mimics audio timestamps of your own footsteps in rooms behind you.
+
+---
+
+## 2. Strictly Enforced Infrastructure & Drive Isolation (`I:` Only)
+
+- **Repository Root:** `I:\Career\SecondLook_UE5` (isolated standalone `.git`; `git rev-parse --show-toplevel === I:/Career/SecondLook_UE5`).
+- **Zero `C:` Drive Writes Policy:** All temporary build files, DDC, IDE caches, assets, and captures route to `I:`:
+  - Engine Source & Binaries: `I:\Tools\UE_5.9_Src`
+  - Derived Data Cache: `I:\Tools\UE_DDC`
+  - Temp / LocalAppData: `I:\Tools\Temp`, `I:\Tools\LocalAppData`
+  - Toolchain: `I:\Tools\VS_BuildTools` (writable MSVC `14.44.35230`; reads system Win11 SDK `10.0.26100.0` installed under read-only `C:\Program Files (x86)\Windows Kits\10`)
+  - Procedural 3D Kit: `I:\Tools\Blender` (`Blender 5.3.1`)
+  - Compiled UBT flags required on this workspace: `-NoUBA -NoAdaptiveUnity -DisableAdaptiveUnity`.
+
+---
+
+## 3. 60+ FPS Technical & Performance Specification
+
+Lessons directly applied from optimizing *Black Veil Protocol* and researching *Unrecord* / *Exit 8*:
+- **Frame Budget Target:** **`<= 16.67 ms` (`60 FPS` sustained)** on midrange/laptop DX12 GPUs (`stat unit`, `csvprofile` verification required in Phase 0 & Phase 6).
+- **Tight Single-Stage Footprint:** One dense 2-story Modern Suburban House + Flooded Basement (`3` levels, `~18m × 14m`, `11` interconnected rooms: `Foyer, LivingRoom, Kitchen, Dining, HallwayA, HallwayB, Bathroom, MasterBedroom, Closet, Study, FloodedBasement`). High structural occlusion culling means the GPU renders only the active hallway/room frustum.
+- **Lean Rendering Config (`DefaultEngine.ini` targets):**
+  - `r.Shadow.Virtual.Enable=0` (use standard shadow maps; avoid VSM cost spike on laptop GPUs)
+  - **One primary dynamic shadow-caster** (`PlayerFlashlight` SpotLight); practical interior lamps default to `CastShadows=False` except curated hero silhouettes
+  - Matte/roughness-varied PBR interior surfaces over costly mirror-gloss floors, paired with **TSR** upscaling (`r.TemporalAA.Upsampling=1` / screen percentage scaling)
+  - Zero runtime `Nanite` usage-flag mismatches; custom materials explicitly set `used_with_skeletal_mesh` / material flags properly via editor automation.
+
+---
+
+## 4. Canonical Controls Specification
+
+| Action | Key / Mouse | Behavior |
+|---|---|---|
+| Move / Strafe | `W A S D` | Grounded realistic acceleration (`210 cm/s` walk, `380 cm/s` brisk/tense sprint) |
+| Look | Mouse (raw delta) | Coupled with inertial camera spring lag (`Unrecord` body-weight feel) |
+| Crouch / Slow Peek | `C` / `Left Ctrl` | Lowers eye height & footstep noise; enables peeking into closet slats |
+| Sprint | `Left Shift` | Stamina-paced burst; loud footstep signature alerts Stalker & feeds audio mimicry |
+| Flashlight | `F` | Tactile mechanical click; realistic narrow beam + subtle battery flicker during proximity |
+| Raise Evidence Cam | `Right Mouse` (Hold) | Brings up wide-angle sensor view + timecode overlay (`REC ●`), reveals cam-only discrepancies |
+| Scrub DVR Playback | `R` (Hold) + `A/D` or Mouse Wheel | Raises handheld screen and scrubs backward/forward across the rolling **12-second buffer** (`0.5s` freeze-frame inspection) |
+| Interact / Hide / Lock | `E` | Smooth physical door push/crack, inspect evidence photos, enter/peek closets, flip breakers |
+| Pause / Accessibility | `Esc` | Clean minimal pause UI (sensitivity, reduce motion/head-bob toggle, gamma calibration, atomic save) |
+
+---
+
+## 5. Installed Agent Skills Matrix (`28` Skills in `.agents/skills/`)
+
+- **UE 5.9 Specialist Guides (`awesome-gamedev-agent-skills`):** `unreal-cpp-gameplay` (`TObjectPtr`, GC safety, `Tests/`), `unreal-enhanced-input`, `unreal-behavior-trees` (EQS/StateTree), `unreal-niagara` (dust motes, breath/rain, electrical arcs), `unreal-blueprints`, `unreal-packaging` (`RunUAT BuildCookRun -pak`, `DataValidation`).
+- **Core Game Design & Quality:** `game-docs`, `game-loop`, `prototype-fast`, `level-design`, `puzzle`, `game-ai`, `ai-behavior-trees-utility-ai`, `camera-systems`, `game-feel`, `game-visuals`, `shader-programming`, `create-game-assets`, `audio-design`, `game-ui-ux`, `input-systems`, `dialogue-systems`, `save-systems`, `physics-tuning`, `procedural-gen`, `performance-optimization`, `steam-publish`, and `blind-audit`.
+
+---
+
+## 6. Art & Asset Provenance Rules
+
+- **Permissive & Clean Sources Only:** UE 5.9 `StarterContent` PBR surfaces (`M_Wood_Oak`, `M_Concrete_*`, `M_Brick_*`), `Characters/Mannequins` rig (`SKM_Manny_Simple` + animations), `CC0` PBR materials/props (`Poly Haven` / `AmbientCG` imported cleanly if downloaded), and custom headless Blender `5.3.1` FBX furniture/doorway/house kits (`RawAssets/`).
+- **Zero Shipped AI Slop Textures/Faces:** No crude procedural flat boxes in playable rooms; every hero room (Kitchen, Bathroom Mirror, Master Closet, Basement Breaker Hall) receives weathered PBR roughness contrast, baseboards, light switches, cables, and grounded props.

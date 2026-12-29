@@ -1,0 +1,27 @@
+# Unreal Engine 5.9 Build, Cache & Local Asset Exclusions
+Binaries/
+Build/
+Builds/
+DerivedDataCache/
+Intermediate/
+Saved/
+Releases/
+.vs/
+.vscode/
+.idea/
+*.sln
+*.slnx
+*.vcxproj*
+*.VC.db
+*.opensdf
+*.sdf
+*.suo
+*.user
+*.log
+RawAssets/Downloads/
+RawAssets/Renders/
+
+# Heavy Stock Epic & Third-Party Packs (synced locally via Scripts/SyncEnginePacks.ps1)
+Content/StarterContent/
+Content/Characters/Mannequins/
+Content/ExternalCC0/
