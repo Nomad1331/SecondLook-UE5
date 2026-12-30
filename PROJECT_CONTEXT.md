@@ -3,7 +3,7 @@
 > **Working Title:** *Second Look* (verified free of Steam *horror game* conflicts as of 2026-12-29; only an unrelated Steam utility overlay shares the phrase)  
 > **Genre:** Photorealistic First-Person Psychological & Bodycam Perception Horror  
 > **Engine:** Unreal Engine `5.9.0` (C++ Primary + Minimal Blueprints, Forward/Deferred SM6)  
-> **Status:** **Phase 7 Complete (`Overhaul Verified: Controls, CC0 2K PBR, Volumetric Fog & CMOS Optics, Custom HollowGuest Entity, 104 FPS DX12`)**
+> **Status:** **Phase 8–9 In Progress (`Photorealism & Granny/Hello-Neighbor Survival-Horror Overhaul`)**
 
 ---
 
@@ -41,14 +41,16 @@
 
 ## 3. 60+ FPS Technical & Performance Specification
 
-Lessons directly applied from optimizing *Black Veil Protocol* and researching *Unrecord* / *Exit 8*:
-- **Frame Budget Target:** **`<= 16.67 ms` (`60 FPS` sustained)** on midrange/laptop DX12 GPUs (`stat unit`, `csvprofile` verification required in Phase 0 & Phase 6).
-- **Tight Single-Stage Footprint:** One dense 2-story Modern Suburban House + Flooded Basement (`3` levels, `~18m × 14m`, `11` interconnected rooms: `Foyer, LivingRoom, Kitchen, Dining, HallwayA, HallwayB, Bathroom, MasterBedroom, Closet, Study, FloodedBasement`). High structural occlusion culling means the GPU renders only the active hallway/room frustum.
-- **Lean Rendering Config (`DefaultEngine.ini` targets):**
-  - `r.Shadow.Virtual.Enable=0` (use standard shadow maps; avoid VSM cost spike on laptop GPUs)
-  - **One primary dynamic shadow-caster** (`PlayerFlashlight` SpotLight); practical interior lamps default to `CastShadows=False` except curated hero silhouettes
-  - Matte/roughness-varied PBR interior surfaces over costly mirror-gloss floors, paired with **TSR** upscaling (`r.TemporalAA.Upsampling=1` / screen percentage scaling)
-  - Zero runtime `Nanite` usage-flag mismatches; custom materials explicitly set `used_with_skeletal_mesh` / material flags properly via editor automation.
+Lessons applied from RX 6600 XT 8GB verification, *Unrecord* / *Bodycam* UE5 pipelines, and comparing Phase 7 renders against `ConceptTargets/References/Comparisons/`:
+- **Frame Budget Target:** **`<= 16.67 ms` (`60 FPS` sustained)** at `1920x1080` on DX12 (`stat unit`, `csvprofile` verification in Phase 8 & Phase 9).
+- **Expanded Multi-Story Survival House:** 3-level Modern Suburban House + Basement + **Attic Crawlspace & Crouch Vents** (`Foyer, LivingRoom, Kitchen, Dining, HallwayA, HallwayB, Bathroom, MasterBedroom, Closet, Study, Attic, FloodedBasement`), interconnected for stealth loops and chase escapes while keeping tight indoor occlusion culling.
+- **True *Unrecord* Photorealism Pipeline (`Phase 8` Targets):**
+  - **Lighting & Shadows:** `r.Shadow.Virtual.Enable=1` (`r.Shadow.Virtual.MaxPhysicalPages=2048` VRAM-capped for 8GB GPUs), `r.Streaming.PoolSize=4096`, `r.Lumen.TraceMeshSDFs=1`, short-length **Contact Shadows** (`0.08`) on flashlight/key lights, native `r.ScreenPercentage=100` (with crisp TSR), physical `Min/Max EV100` + Filmic S-Curve (`Slope`/`Toe`/`Shoulder`) + realistic bloom/halation (zero artificial green/gray `shadowFloor` shader clamp).
+  - **Clean Scanned Assets & Nanite Clutter:** Zero boulder/gravel/fence-nail/floor-tile texture mismatches (`beige_wall_001` / `plastered_wall_04`, desaturated red clay brick, monolithic marble/porcelain vanities, worn concrete); **`25+` Nanite-enabled Poly Haven photogrammetry clutter props** (switches, breakers, sagging electrical cables, lamps, tools, furniture); calm murky shallow basement water w/ capillary pillar stain (`0` water in Main Menu); optical reflected-eye parallax glass mirror (`Reflect(EyeLoc, MirrorPlane)`); offline UE 5.9 **MetaHuman** `"Hollow Guest"` (`SKM_Manny_Simple` & metaball dolls strictly prohibited).
+- **Survival-Horror Gameplay Loop (`Phase 9` *Granny* / *Hello Neighbor* Targets):**
+  - **Active Hand + 2 Pocket Slots:** Carry/drop noisy metal tools (`Crowbar`, `Wire Pliers`, `Pipe Wrench`, `Fuse A/B`, `Padlock Key`, `Safe Key`, `Bulkhead Keycard`, `Battery`, `Tape`).
+  - **6-Layer Exit Security + Mandatory Perception Ciphers:** House power/wires -> Flood drain valve -> Nailed attic planks -> 4-digit Seeded Safe (`Mirror + [RMB] Cam + [R] DVR` clues) -> Barred/chained basement bulkhead escape (or deceptive Front Exit trap).
+  - **Acoustic Stalker AI & 3-Strike Survival:** Sound propagation lures the Hollow Guest across rooms & unlocked doors; closet/wardrobe/under-bed hiding + breathing stamina; 3-Strike wake-up persistence (`+ Nightmare 1-Strike` toggle).
 
 ---
 
