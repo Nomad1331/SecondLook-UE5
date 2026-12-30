@@ -2,8 +2,11 @@
 #include "SecondLook.h"
 
 #include "Camera/CameraComponent.h"
+#include "CollisionQueryParams.h"
+#include "CollisionShape.h"
 #include "Components/PrimitiveComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
+#include "Engine/HitResult.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -21,7 +24,7 @@ USLDvrRecorder::USLDvrRecorder()
 	DvrCapture->bAlwaysPersistRenderingState = true;
 	DvrCapture->CaptureSource = ESceneCaptureSource::SCS_FinalColorLDR;
 	DvrCapture->PrimitiveRenderMode = ESceneCapturePrimitiveRenderMode::PRM_RenderScenePrimitives;
-	DvrCapture->FOVAngle = 94.0f;
+	DvrCapture->FOVAngle = 86.0f;
 	DvrCapture->ShowFlags.SetMotionBlur(false);
 	DvrCapture->ShowFlags.SetBloom(false);
 }
@@ -144,6 +147,36 @@ void USLDvrRecorder::TickRecorder(float DeltaTime, float WorldTimeSec)
 	CaptureNextSlot(WorldTimeSec, Loc, Rot, true);
 }
 
+FVector USLDvrRecorder::ComputeSafeCaptureLocation(UWorld* World, const FVector& DesiredLoc, const FRotator& CamRot, const AActor* IgnoreActor)
+{
+	if (!World) return DesiredLoc;
+	const FVector Fwd = CamRot.Vector().GetSafeNormal();
+	const FVector Right = FRotationMatrix(CamRot).GetScaledAxis(EAxis::Y).GetSafeNormal();
+	FCollisionQueryParams Params;
+	if (IgnoreActor) Params.AddIgnoredActor(IgnoreActor);
+
+	// Push away slightly from immediate lateral door jambs so edge trim cannot occupy 30% of DVR frame
+	FVector Adjusted = DesiredLoc;
+	FHitResult HitR, HitL;
+	const bool bBlockedR = World->SweepSingleByChannel(HitR, DesiredLoc, DesiredLoc + Right * 22.0f, FQuat::Identity, ECC_Visibility, FCollisionShape::MakeSphere(8.0f), Params);
+	const bool bBlockedL = World->SweepSingleByChannel(HitL, DesiredLoc, DesiredLoc - Right * 22.0f, FQuat::Identity, ECC_Visibility, FCollisionShape::MakeSphere(8.0f), Params);
+	if (bBlockedR && !bBlockedL)
+	{
+		Adjusted -= Right * 10.0f;
+	}
+	else if (bBlockedL && !bBlockedR)
+	{
+		Adjusted += Right * 10.0f;
+	}
+
+	FHitResult HitFwd;
+	if (!World->SweepSingleByChannel(HitFwd, Adjusted, Adjusted + Fwd * 12.0f, FQuat::Identity, ECC_Visibility, FCollisionShape::MakeSphere(10.0f), Params))
+	{
+		Adjusted += Fwd * 8.0f;
+	}
+	return Adjusted;
+}
+
 int32 USLDvrRecorder::CaptureNextSlot(float WorldTimeSec, const FVector& CamLoc, const FRotator& CamRot, bool bExecuteSceneCapture)
 {
 	if (RingMeta.Num() != RingCapacity)
@@ -151,11 +184,12 @@ int32 USLDvrRecorder::CaptureNextSlot(float WorldTimeSec, const FVector& CamLoc,
 		RingMeta.SetNum(RingCapacity);
 	}
 
+	const FVector SafeLoc = (bExecuteSceneCapture && GetWorld()) ? ComputeSafeCaptureLocation(GetWorld(), CamLoc, CamRot, GetOwner()) : CamLoc;
 	const int32 WrittenIdx = WriteCursor;
 	FSLDvrFrameMeta& Meta = RingMeta[WrittenIdx];
 	Meta.bValid = true;
 	Meta.TimestampSec = WorldTimeSec;
-	Meta.CameraLoc = CamLoc;
+	Meta.CameraLoc = SafeLoc;
 	Meta.CameraRot = CamRot;
 	Meta.RingSlotIndex = WrittenIdx;
 	Meta.SequenceNumber = TotalRecordedFrames + 1;
@@ -163,7 +197,7 @@ int32 USLDvrRecorder::CaptureNextSlot(float WorldTimeSec, const FVector& CamLoc,
 	if (bExecuteSceneCapture && DvrCapture && RingTargets.IsValidIndex(WrittenIdx) && RingTargets[WrittenIdx])
 	{
 		RefreshChannelIsolation(GetWorld());
-		DvrCapture->SetWorldLocationAndRotation(CamLoc, CamRot);
+		DvrCapture->SetWorldLocationAndRotation(SafeLoc, CamRot);
 		DvrCapture->TextureTarget = RingTargets[WrittenIdx];
 		DvrCapture->CaptureScene();
 	}

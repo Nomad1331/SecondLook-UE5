@@ -42,6 +42,7 @@ FString FSLSaveSystem::SerializeToJson(const FSLSaveState& Data)
 
 	TSharedRef<FJsonObject> Settings = MakeShared<FJsonObject>();
 	Settings->SetBoolField(TEXT("reduce_head_bob"), Data.Settings.bReduceHeadBob);
+	Settings->SetBoolField(TEXT("invert_look_y"), Data.Settings.bInvertLookY);
 	Settings->SetNumberField(TEXT("mouse_sens"), Data.Settings.MouseSensitivity);
 	Settings->SetNumberField(TEXT("gamma_offset"), Data.Settings.GammaOffset);
 	Root->SetObjectField(TEXT("settings"), Settings);
@@ -118,6 +119,7 @@ bool FSLSaveSystem::DeserializeFromJson(const FString& JsonStr, FSLSaveState& Ou
 	if (Root->TryGetObjectField(TEXT("settings"), SettingsObj) && SettingsObj && SettingsObj->IsValid())
 	{
 		(*SettingsObj)->TryGetBoolField(TEXT("reduce_head_bob"), OutData.Settings.bReduceHeadBob);
+		(*SettingsObj)->TryGetBoolField(TEXT("invert_look_y"), OutData.Settings.bInvertLookY);
 		double Sens = 0.70;
 		if ((*SettingsObj)->TryGetNumberField(TEXT("mouse_sens"), Sens))
 		{

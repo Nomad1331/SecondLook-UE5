@@ -84,6 +84,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "SecondLook|DVR")
 	int32 CaptureNextSlot(float WorldTimeSec, const FVector& CamLoc, const FRotator& CamRot, bool bExecuteSceneCapture = true);
 
+	/** Offsets DVR lens slightly away from nearby door jambs/walls so wide-angle playback never clips into trim. */
+	static FVector ComputeSafeCaptureLocation(UWorld* World, const FVector& DesiredLoc, const FRotator& CamRot, const AActor* IgnoreActor);
+
 	UFUNCTION(BlueprintCallable, Category = "SecondLook|DVR")
 	void SetScrubActive(bool bActive);
 

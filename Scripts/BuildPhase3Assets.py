@@ -67,78 +67,10 @@ def create_render_target(name):
     return rt
 
 
-def create_portrait_materials():
-    # Calm portrait: warm muted sepia landscape oil canvas (horizon + quiet house silhouette)
-    calm_path = "/Game/Materials/M_SL_PortraitCalm"
-    if editor_asset_lib.does_asset_exist(calm_path):
-        editor_asset_lib.delete_asset(calm_path)
-    calm = asset_tools.create_asset("M_SL_PortraitCalm", "/Game/Materials", unreal.Material, unreal.MaterialFactoryNew())
-    tc_c = mat_lib.create_material_expression(calm, unreal.MaterialExpressionTextureCoordinate, -640, 0)
-    custom_c = mat_lib.create_material_expression(calm, unreal.MaterialExpressionCustom, -380, 0)
-    custom_c.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT3)
-    ci_c = unreal.CustomInput()
-    ci_c.set_editor_property("input_name", "UV")
-    custom_c.set_editor_property("inputs", [ci_c])
-    custom_c.set_editor_property(
-        "code",
-        "float2 u = UV;\n"
-        "float3 sky = lerp(float3(0.28, 0.24, 0.18), float3(0.16, 0.13, 0.10), u.y);\n"
-        "float gnd = step(0.58, u.y);\n"
-        "float house = step(abs(u.x - 0.50), 0.14) * step(0.42, u.y) * step(u.y, 0.60);\n"
-        "float3 col = lerp(sky, float3(0.08, 0.07, 0.05), gnd);\n"
-        "col = lerp(col, float3(0.11, 0.09, 0.07), house);\n"
-        "float vig = 1.0 - smoothstep(0.35, 0.72, length(u - 0.5));\n"
-        "return col * (0.65 + 0.35 * vig);"
-    )
-    mat_lib.connect_material_expressions(tc_c, "", custom_c, "UV")
-    rough = mat_lib.create_material_expression(calm, unreal.MaterialExpressionConstant, -360, 120)
-    rough.set_editor_property("r", 0.88)
-    mat_lib.connect_material_property(custom_c, "", unreal.MaterialProperty.MP_BASE_COLOR)
-    mat_lib.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
-    mat_lib.recompile_material(calm)
-    editor_asset_lib.save_asset(calm_path)
-
-    # Shifted/defaced portrait: gritty dark charred oil canvas w/ gaunt tall silhouette & sunken hollow sockets
-    def_path = "/Game/Materials/M_SL_PortraitDefaced"
-    if editor_asset_lib.does_asset_exist(def_path):
-        editor_asset_lib.delete_asset(def_path)
-    defaced = asset_tools.create_asset("M_SL_PortraitDefaced", "/Game/Materials", unreal.Material, unreal.MaterialFactoryNew())
-    tc = mat_lib.create_material_expression(defaced, unreal.MaterialExpressionTextureCoordinate, -640, 0)
-    custom = mat_lib.create_material_expression(defaced, unreal.MaterialExpressionCustom, -380, 0)
-    custom.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT3)
-    ci = unreal.CustomInput()
-    ci.set_editor_property("input_name", "UV")
-    custom.set_editor_property("inputs", [ci])
-    custom.set_editor_property(
-        "code",
-        "float2 u = UV;\n"
-        "float3 bg = lerp(float3(0.065, 0.058, 0.052), float3(0.025, 0.020, 0.018), smoothstep(0.2, 0.7, length(u - 0.5)));\n"
-        "float shoulders = smoothstep(0.28, 0.24, length((u - float2(0.50, 0.72)) * float2(1.2, 0.65)));\n"
-        "float head = smoothstep(0.14, 0.11, length((u - float2(0.50, 0.36)) * float2(1.4, 1.0)));\n"
-        "float sil = max(shoulders, head);\n"
-        "float sockL = 1.0 - smoothstep(0.012, 0.028, length(u - float2(0.46, 0.35)));\n"
-        "float sockR = 1.0 - smoothstep(0.012, 0.028, length(u - float2(0.54, 0.35)));\n"
-        "float smear = (1.0 - smoothstep(0.008, 0.022, abs(u.x - 0.49 - 0.03 * sin(u.y * 12.0)))) * step(0.32, u.y) * step(u.y, 0.85);\n"
-        "float3 col = lerp(bg, float3(0.006, 0.006, 0.008), sil);\n"
-        "col = lerp(col, float3(0.24, 0.22, 0.20), max(sockL, sockR) * 0.65);\n"
-        "col = lerp(col, float3(0.12, 0.02, 0.02), smear * 0.55);\n"
-        "return col;"
-    )
-    mat_lib.connect_material_expressions(tc, "", custom, "UV")
-
-    emissive_scale = mat_lib.create_material_expression(defaced, unreal.MaterialExpressionMultiply, -140, 120)
-    em_gain = mat_lib.create_material_expression(defaced, unreal.MaterialExpressionConstant, -320, 180)
-    em_gain.set_editor_property("r", 0.14)
-    mat_lib.connect_material_expressions(custom, "", emissive_scale, "A")
-    mat_lib.connect_material_expressions(em_gain, "", emissive_scale, "B")
-
-    rough_d = mat_lib.create_material_expression(defaced, unreal.MaterialExpressionConstant, -200, 260)
-    rough_d.set_editor_property("r", 0.92)
-    mat_lib.connect_material_property(custom, "", unreal.MaterialProperty.MP_BASE_COLOR)
-    mat_lib.connect_material_property(emissive_scale, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
-    mat_lib.connect_material_property(rough_d, "", unreal.MaterialProperty.MP_ROUGHNESS)
-    mat_lib.recompile_material(defaced)
-    editor_asset_lib.save_asset(def_path)
+def load_portrait_materials():
+    calm = editor_asset_lib.load_asset("/Game/Materials/M_SL_PortraitCalm")
+    defaced = editor_asset_lib.load_asset("/Game/Materials/M_SL_PortraitDefaced")
+    assert calm is not None and defaced is not None, "Missing M_SL_PortraitCalm/Defaced; run BuildPhase7MaterialsAndEntities.py first"
     return calm, defaced
 
 
@@ -243,8 +175,9 @@ def populate_phase3_house(mirror_quad, rt_bath, rt_hall, m_mirror, m_calm, m_def
     mirror_cls = unreal.load_class(None, "/Script/SecondLook.SLLyingMirror")
     cube_mesh = editor_asset_lib.load_asset("/Engine/BasicShapes/Cube.Cube")
     chair_mesh = editor_asset_lib.load_asset("/Game/Meshes/House/SM_SL_Chair")
-    oak_mat = editor_asset_lib.load_asset("/Game/Materials/M_SL_HardwoodFloorPolished")
-    manny_mesh = editor_asset_lib.load_asset("/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple")
+    oak_mat = editor_asset_lib.load_asset("/Game/Materials/M_SL_FurnitureWood")
+    hollow_mesh = editor_asset_lib.load_asset("/Game/Characters/HollowGuest/SKM_SL_HollowGuest")
+    assert hollow_mesh is not None, "Missing SKM_SL_HollowGuest"
 
     # 1. Portrait Anomaly inside HallA middle frame (rotates slightly crooked & turns defaced on look-away)
     p_anom = unreal.EditorLevelLibrary.spawn_actor_from_class(
@@ -309,20 +242,19 @@ def populate_phase3_house(mirror_quad, rt_bath, rt_hall, m_mirror, m_calm, m_def
         surf.set_relative_rotation(unreal.Rotator(0.0, 0.0, 0.0), False, True)
         surf.set_material(0, m_mirror)
 
-    # 5. MirrorOnly Mimic Watcher standing silently in open HallB->Bathroom doorway (Y=252, X=360, Z=320) facing North
-    idle_anim = editor_asset_lib.load_asset("/Game/Characters/Mannequins/Anims/Unarmed/MM_Idle")
+    # 5. MirrorOnly Hollow Guest Watcher standing silently in open HallB->Bathroom doorway (Y=252, X=360, Z=320) facing North (+Y, yaw=0)
+    idle_anim = editor_asset_lib.load_asset("/Game/Characters/HollowGuest/Anim_HG_Idle")
     watcher = unreal.EditorLevelLibrary.spawn_actor_from_class(
         unreal.SkeletalMeshActor, unreal.Vector(360.0, 252.0, 320.0), unreal.Rotator(roll=0.0, pitch=0.0, yaw=0.0))
     watcher.set_actor_label("MirrorOnly_BathroomWatcher")
     watcher.tags = [unreal.Name("SL_MirrorOnly")]
     watcher.set_actor_hidden_in_game(False)
     skm = watcher.skeletal_mesh_component
-    skm.set_skeletal_mesh_asset(manny_mesh)
+    skm.set_skeletal_mesh_asset(hollow_mesh)
     if idle_anim is not None:
         skm.set_animation_mode(unreal.AnimationMode.ANIMATION_SINGLE_NODE)
         skm.override_animation_data(idle_anim, is_looping=True, is_playing=True)
-    for idx in range(skm.get_num_materials()):
-        skm.set_material(idx, m_sil)
+    # Keep native 4 matte CC0 skin/coat/trousers/hair materials (zero black plastic silhouettes!)
     skm.set_collision_profile_name("NoCollision")
     skm.set_hidden_in_game(False)
     skm.set_visible_in_scene_capture_only(True)
@@ -333,22 +265,22 @@ def populate_phase3_house(mirror_quad, rt_bath, rt_hall, m_mirror, m_calm, m_def
         unreal.SpotLight, unreal.Vector(330.0, 175.0, 568.0), unreal.Rotator(roll=0.0, pitch=-82.0, yaw=0.0))
     spot.set_actor_label("Bulb_Landing_Backlight")
     slc = spot.spot_light_component
-    slc.set_editor_property("intensity", 65.0)
+    slc.set_editor_property("intensity", 28.0)
     slc.set_editor_property("attenuation_radius", 265.0)
     slc.set_editor_property("outer_cone_angle", 80.0)
     slc.set_editor_property("inner_cone_angle", 28.0)
-    slc.set_editor_property("light_color", unreal.Color(175, 205, 240, 255))
+    slc.set_editor_property("light_color", unreal.Color(175, 192, 208, 255))
     slc.set_editor_property("cast_shadows", False)
 
     level_sub.save_current_level()
-    unreal.log("SL_PHASE3: Populated L_SuburbanHouse with Anomalies, LyingMirrors, and MirrorOnlyWatcher")
+    unreal.log("SL_PHASE3: Populated L_SuburbanHouse with Anomalies, LyingMirrors, and MirrorOnly HollowGuest")
 
 
 def main():
     mirror_quad = import_mirror_quad_mesh()
     rt_bath = create_render_target("RT_SL_Mirror_Bathroom")
     rt_hall = create_render_target("RT_SL_Mirror_HallB")
-    m_calm, m_defaced = create_portrait_materials()
+    m_calm, m_defaced = load_portrait_materials()
     m_sil = create_mirror_only_silhouette_material()
     m_mirror = create_mirror_capture_material(rt_bath)
     populate_phase3_house(mirror_quad, rt_bath, rt_hall, m_mirror, m_calm, m_defaced, m_sil)

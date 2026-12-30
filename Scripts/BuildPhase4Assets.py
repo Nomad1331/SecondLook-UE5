@@ -101,10 +101,11 @@ def populate_phase4_house(m_mimic, m_playback):
         if a and a.get_actor_label() in cleanup:
             actor_sub.destroy_actor(a)
 
-    manny_mesh = editor_asset_lib.load_asset("/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple")
-    idle_anim = editor_asset_lib.load_asset("/Game/Characters/Mannequins/Anims/Unarmed/MM_Idle")
+    hollow_mesh = editor_asset_lib.load_asset("/Game/Characters/HollowGuest/SKM_SL_HollowGuest")
+    idle_anim = editor_asset_lib.load_asset("/Game/Characters/HollowGuest/Anim_HG_Idle")
+    assert hollow_mesh is not None, "Missing SKM_SL_HollowGuest"
 
-    # 1. PlaybackOnly Watcher in center HallwayA (yaw=180 -> +Y mannequin faces South toward camera at Y=-290)
+    # 1. PlaybackOnly Hollow Guest in center HallwayA (local +Y @ yaw=180 faces South -Y toward DVR camera at Y=-270)
     # Strictly invisible in Live Eye-View & Mirrors; visible ONLY inside DVR Playback buffer!
     tape_watcher = unreal.EditorLevelLibrary.spawn_actor_from_class(
         unreal.SkeletalMeshActor, unreal.Vector(10.0, -40.0, 0.0), unreal.Rotator(roll=0.0, pitch=0.0, yaw=180.0))
@@ -112,12 +113,11 @@ def populate_phase4_house(m_mimic, m_playback):
     tape_watcher.tags = [unreal.Name("SL_PlaybackOnly")]
     tape_watcher.set_actor_hidden_in_game(False)
     skm = tape_watcher.skeletal_mesh_component
-    skm.set_skeletal_mesh_asset(manny_mesh)
+    skm.set_skeletal_mesh_asset(hollow_mesh)
     if idle_anim is not None:
         skm.set_animation_mode(unreal.AnimationMode.ANIMATION_SINGLE_NODE)
         skm.override_animation_data(idle_anim, is_looping=True, is_playing=True)
-    for idx in range(skm.get_num_materials()):
-        skm.set_material(idx, m_playback)
+    # Keep native 4 matte CC0 materials (caught on tape with natural human clothing/ashen skin!)
     skm.set_collision_profile_name("NoCollision")
     skm.set_hidden_in_game(False)
     skm.set_visible_in_scene_capture_only(True)

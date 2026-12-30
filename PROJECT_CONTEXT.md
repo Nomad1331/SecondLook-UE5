@@ -3,7 +3,7 @@
 > **Working Title:** *Second Look* (verified free of Steam *horror game* conflicts as of 2026-12-29; only an unrelated Steam utility overlay shares the phrase)  
 > **Genre:** Photorealistic First-Person Psychological & Bodycam Perception Horror  
 > **Engine:** Unreal Engine `5.9.0` (C++ Primary + Minimal Blueprints, Forward/Deferred SM6)  
-> **Status:** **Phase 6 Complete (`4267bd5` -> `80080a1`) -> Entering Phase 7: Unrecord/Found-Footage Photorealism, Controls & Custom Entity Overhaul**
+> **Status:** **Phase 7 Complete (`Overhaul Verified: Controls, CC0 2K PBR, Volumetric Fog & CMOS Optics, Custom HollowGuest Entity, 104 FPS DX12`)**
 
 ---
 
@@ -77,5 +77,5 @@ Lessons directly applied from optimizing *Black Veil Protocol* and researching *
 
 ## 6. Art & Asset Provenance Rules
 
-- **Permissive & Clean Sources Only:** UE 5.9 `StarterContent` PBR surfaces (`M_Wood_Oak`, `M_Concrete_*`, `M_Brick_*`), `Characters/Mannequins` rig (`SKM_Manny_Simple` + animations), `CC0` PBR materials/props (`Poly Haven` / `AmbientCG` imported cleanly if downloaded), and custom headless Blender `5.3.1` FBX furniture/doorway/house kits (`RawAssets/`).
-- **Zero Shipped AI Slop Textures/Faces:** No crude procedural flat boxes in playable rooms; every hero room (Kitchen, Bathroom Mirror, Master Closet, Basement Breaker Hall) receives weathered PBR roughness contrast, baseboards, light switches, cables, and grounded props.
+- **Permissive & Clean Sources Only:** `21` Poly Haven + `3` AmbientCG 2K CC0 PBR texture sets (`Albedos`, `NormalDX`, `ARM`/`Roughness`) + `12` CC0 3D props (`/Game/ExternalCC0/`, reproducibly downloaded via `Scripts/DownloadCC0Assets.py`), custom headless Blender `5.3.1` architectural/furniture kit & rigged `SKM_SL_HollowGuest` entity (`RawAssets/build_suburban_house_kit.py`, `RawAssets/build_hollow_guest.py`), oil portrait/grime textures (`Scripts/BuildPortraitAndDecalArt.py`), `M_SL_BodycamLens` SM6 CMOS shader, and UE `5.9.0` `StarterContent` ambient particles & brushed metal accents (zero `SKM_Manny_Simple` mannequins or orange starter wood varnish anywhere in packaged content).
+- **Zero Shipped AI Slop Textures/Faces:** Every hero room (Dining/Kitchen brick & plaster, Hallway oil portraits, Bathroom slate tile & Mirror, Flooded Basement wet puddles & Breaker Hall) pairs world-space triplanar CC0 2K PBR maps with vertical damp wall staining and weathered `M_SL_TrimWood` / `M_SL_DarkWoodDoor` framing.

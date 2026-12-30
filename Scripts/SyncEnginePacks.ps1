@@ -15,11 +15,6 @@ $Copies = @(
         Name = "StarterContent"
         Src  = Join-Path $UeRoot "Samples\StarterContent\Content\StarterContent"
         Dst  = Join-Path $ProjectRoot "Content\StarterContent"
-    },
-    @{
-        Name = "Mannequins"
-        Src  = Join-Path $UeRoot "Templates\TemplateResources\High\Characters\Content\Mannequins"
-        Dst  = Join-Path $ProjectRoot "Content\Characters\Mannequins"
     }
 )
 

@@ -5,7 +5,7 @@
 param(
     [switch]$SkipCompile,
     [switch]$SkipMapBuild,
-    [string]$MapScript = "BuildHouseLevel.py",
+    [string]$MapScript = "RebuildPhase7WorldChain.py",
     [switch]$SelfTest
 )
 
@@ -44,7 +44,7 @@ if ($SelfTest) {
 }
 
 if (-not $SkipCompile) {
-    & "$UeRoot\Engine\Build\BatchFiles\Build.bat" SecondLookEditor Win64 Development -Project="$UProject" -WaitMutex -FromMsBuild -NoUBA -NoAdaptiveUnity -DisableAdaptiveUnity
+    & "$UeRoot\Engine\Build\BatchFiles\Build.bat" SecondLookEditor Win64 Development -Project="$UProject" -WaitMutex -FromMsBuild -NoUBA -NoAdaptiveUnity -DisableAdaptiveUnity -MaxParallelActions=5
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 
@@ -60,7 +60,7 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 $Logs = @("$ProjectRoot\Saved\Logs\DataValidation.log", "$ProjectRoot\Saved\Logs\AutomationCore.log")
-foreach ($OptLog in @("HouseMapBuild.log", "Phase5Build.log", "FrameBudget.log", "Phase2Capture.log", "Phase3Capture.log", "Phase4Capture.log", "Phase5Capture.log", "Phase6MultiRes.log", "Phase6ViralClips.log")) {
+foreach ($OptLog in @("HouseMapBuild.log", "FrameBudget.log", "Phase7Capture.log")) {
     $P = Join-Path "$ProjectRoot\Saved\Logs" $OptLog
     if (Test-Path $P) { $Logs += $P }
 }

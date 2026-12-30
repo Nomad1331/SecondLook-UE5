@@ -20,6 +20,7 @@
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/InputSettings.h"
 #include "GameFramework/PlayerController.h"
 #include "InputAction.h"
 #include "InputCoreTypes.h"
@@ -39,18 +40,20 @@ ASLPlayerCharacter::ASLPlayerCharacter()
 	EyeCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("EyeCamera"));
 	EyeCamera->SetupAttachment(GetCapsuleComponent());
 	EyeCamera->SetRelativeLocation(FVector(0.0f, 0.0f, 68.0f));
-	EyeCamera->bUsePawnControlRotation = true;
-	EyeCamera->FieldOfView = 84.0f;
+	// Drive EyeCamera relative pitch/yaw/roll cleanly after Controller rotation so Bodycam inertia & step roll apply
+	EyeCamera->bUsePawnControlRotation = false;
+	EyeCamera->FieldOfView = 88.0f;
 
 	Flashlight = CreateDefaultSubobject<USpotLightComponent>(TEXT("Flashlight"));
 	Flashlight->SetupAttachment(EyeCamera);
 	Flashlight->SetRelativeLocation(FVector(14.0f, 10.0f, -10.0f));
-	Flashlight->SetIntensity(8500.0f);
-	Flashlight->SetAttenuationRadius(1850.0f);
-	Flashlight->SetInnerConeAngle(14.0f);
-	Flashlight->SetOuterConeAngle(32.0f);
+	Flashlight->SetIntensity(14500.0f);
+	Flashlight->SetAttenuationRadius(1950.0f);
+	Flashlight->SetInnerConeAngle(15.0f);
+	Flashlight->SetOuterConeAngle(46.0f);
 	Flashlight->SetCastShadows(true);
-	Flashlight->SetLightColor(FLinearColor(1.0f, 0.94f, 0.84f));
+	// Neutral cool-white LED flashlight beam matching raw found-footage / bodycam references
+	Flashlight->SetLightColor(FLinearColor(0.91f, 0.94f, 0.90f));
 
 	BodycamCamera = CreateDefaultSubobject<USLBodycamCameraComponent>(TEXT("BodycamCamera"));
 	DvrRecorder = CreateDefaultSubobject<USLDvrRecorder>(TEXT("DvrRecorder"));
@@ -248,10 +251,7 @@ void ASLPlayerCharacter::Tick(float DeltaTime)
 			PC->GetInputMouseDelta(MX, MY);
 			if (!FMath::IsNearlyZero(MX) || !FMath::IsNearlyZero(MY))
 			{
-				const FVector2D Delta(MX * UserSens, -MY * UserSens);
-				AddControllerYawInput(Delta.X);
-				AddControllerPitchInput(Delta.Y);
-				LastFrameLookDelta += Delta;
+				ApplyRawMouseLook(FVector2D(MX, MY));
 			}
 		}
 	}
@@ -269,6 +269,19 @@ void ASLPlayerCharacter::Tick(float DeltaTime)
 			bEvidenceCamRaised,
 			bReduceBob,
 			GammaBias);
+	}
+	if (EyeCamera)
+	{
+		float ControlPitchDeg = 0.0f;
+		if (const AController* Ctrl = GetController())
+		{
+			ControlPitchDeg = FRotator::NormalizeAxis(Ctrl->GetControlRotation().Pitch);
+		}
+		const FRotator BodyOffset = (!bPaused && BodycamCamera) ? BodycamCamera->CurrentCameraOffsetRot : FRotator::ZeroRotator;
+		EyeCamera->SetRelativeRotation(FRotator(
+			FMath::Clamp(ControlPitchDeg + BodyOffset.Pitch, -84.0f, 84.0f),
+			BodyOffset.Yaw,
+			BodyOffset.Roll));
 	}
 	LastFrameLookDelta = FVector2D::ZeroVector;
 
@@ -392,16 +405,36 @@ void ASLPlayerCharacter::MoveInput(const FInputActionValue& Value)
 	MoveAxis(Axis.Y, Axis.X);
 }
 
+FVector2D ASLPlayerCharacter::ComputeNormalizedLookDelta(const FVector2D& RawAxis, float UserSens, bool bInvertLookY, float LegacyPitchScale)
+{
+	// UE PlayerController::AddPitchInput multiplies by InputPitchScale_DEPRECATED (-2.5 by default).
+	// Negating RawAxis.Y when LegacyPitchScale < 0 ensures Mouse Up (+Y) always yields positive Pitch (Look Up) unless bInvertLookY is enabled.
+	const float PitchSignCompensation = (LegacyPitchScale < 0.0f) ? -1.0f : 1.0f;
+	const float InvertSign = bInvertLookY ? -1.0f : 1.0f;
+	return FVector2D(RawAxis.X * UserSens, RawAxis.Y * UserSens * PitchSignCompensation * InvertSign);
+}
+
+void ASLPlayerCharacter::ApplyRawMouseLook(const FVector2D& RawAxis)
+{
+	const ASLGameMode* GM = Cast<ASLGameMode>(UGameplayStatics::GetGameMode(GetWorld()));
+	const float UserSens = GM ? GM->SaveState.Settings.MouseSensitivity : 0.70f;
+	const bool bInvertY = GM && GM->SaveState.Settings.bInvertLookY;
+	const UInputSettings* InputCfg = GetDefault<UInputSettings>();
+	const APlayerController* PC = Cast<APlayerController>(GetController());
+	PRAGMA_DISABLE_DEPRECATION_WARNINGS
+	const float LegacyPitchScale = (InputCfg && InputCfg->bEnableLegacyInputScales && PC) ? PC->GetDeprecatedInputPitchScale() : 1.0f;
+	PRAGMA_ENABLE_DEPRECATION_WARNINGS
+
+	const FVector2D Delta = ComputeNormalizedLookDelta(RawAxis, UserSens, bInvertY, LegacyPitchScale);
+	AddControllerYawInput(Delta.X);
+	AddControllerPitchInput(Delta.Y);
+	LastFrameLookDelta += FVector2D(Delta.X, RawAxis.Y * UserSens * (bInvertY ? -1.0f : 1.0f));
+}
+
 void ASLPlayerCharacter::LookInput(const FInputActionValue& Value)
 {
 	if (IsGameplayInputBlocked()) return;
-	const FVector2D Axis = Value.Get<FVector2D>();
-	const ASLGameMode* GM = Cast<ASLGameMode>(UGameplayStatics::GetGameMode(GetWorld()));
-	const float UserSens = GM ? GM->SaveState.Settings.MouseSensitivity : 0.70f;
-	const FVector2D Delta(Axis.X * UserSens, Axis.Y * UserSens);
-	AddControllerYawInput(Delta.X);
-	AddControllerPitchInput(Delta.Y);
-	LastFrameLookDelta += Delta;
+	ApplyRawMouseLook(Value.Get<FVector2D>());
 }
 
 void ASLPlayerCharacter::MoveAxis(float Forward, float Right)

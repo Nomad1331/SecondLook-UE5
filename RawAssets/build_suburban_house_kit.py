@@ -74,18 +74,29 @@ def finalize_and_export(obj, fbx_name, bevel_width=0.0):
 
 
 def build_unit_wall_with_trim():
-    """1.0m wide x 0.20m thick x 3.0m tall wall panel with solid interior baseboard + crown molding."""
+    """1.0m wide x 0.20m thick x 3.0m tall wall panel with Slot 0 = Wall Surface, Slot 1 = Baseboard/Crown Trim."""
     clear_scene()
     obj = new_mesh_obj("SM_SL_WallPanel_1m")
+    mat_wall = bpy.data.materials.new("Mat_WallSurface")
+    mat_trim = bpy.data.materials.new("Mat_TrimWood")
+    obj.data.materials.append(mat_wall)
+    obj.data.materials.append(mat_trim)
+
     bm = bmesh.new()
-    # Core wall slab Z=0..3.0
-    add_box(bm, 0.0, 0.0, 1.5, 1.0, 0.20, 3.0)
-    # Front/Back oak baseboards Z=0..0.14
-    add_box(bm, 0.0, -0.11, 0.07, 1.0, 0.025, 0.14)
-    add_box(bm, 0.0, 0.11, 0.07, 1.0, 0.025, 0.14)
-    # Front/Back crown molding Z=2.92..3.0
-    add_box(bm, 0.0, -0.11, 2.96, 1.0, 0.025, 0.08)
-    add_box(bm, 0.0, 0.11, 2.96, 1.0, 0.025, 0.08)
+    # Core wall slab Z=0..3.0 (material_index = 0)
+    core_vs = add_box(bm, 0.0, 0.0, 1.5, 1.0, 0.20, 3.0)
+    trim_verts = set()
+    # Stepped interior baseboard Z=0..0.14 + lip (material_index = 1)
+    trim_verts.update(add_box(bm, 0.0, -0.109, 0.065, 1.0, 0.020, 0.13))
+    trim_verts.update(add_box(bm, 0.0, 0.109, 0.065, 1.0, 0.020, 0.13))
+    trim_verts.update(add_box(bm, 0.0, -0.114, 0.125, 1.0, 0.012, 0.018))
+    trim_verts.update(add_box(bm, 0.0, 0.114, 0.125, 1.0, 0.012, 0.018))
+    # Subtle stepped ceiling cove Z=2.93..3.0 (material_index = 1)
+    trim_verts.update(add_box(bm, 0.0, -0.108, 2.965, 1.0, 0.018, 0.07))
+    trim_verts.update(add_box(bm, 0.0, 0.108, 2.965, 1.0, 0.018, 0.07))
+    bm.faces.ensure_lookup_table()
+    for f in bm.faces:
+        f.material_index = 1 if all(v in trim_verts for v in f.verts) else 0
     bm.to_mesh(obj.data)
     bm.free()
     finalize_and_export(obj, "SM_SL_WallPanel_1m")
@@ -103,24 +114,30 @@ def build_floor_slab_1m():
 
 
 def build_door_jamb_and_header():
-    """Carved wooden door jamb vertical post & header (25cm deep > 20cm wall so zero coplanar Z-fighting)."""
+    """Slim two-tier beveled doorway architrave matching real suburban trim (zero chunky box overlap)."""
     clear_scene()
     obj = new_mesh_obj("SM_SL_DoorJamb")
     bm = bmesh.new()
-    add_box(bm, 0.0, 0.0, 1.145, 0.07, 0.25, 2.29)
-    add_box(bm, 0.0, -0.125, 1.15, 0.10, 0.025, 2.32)
-    add_box(bm, 0.0, 0.125, 1.15, 0.10, 0.025, 2.32)
+    # Inner frame lining 22.8cm deep (flush with 20cm wall + plaster)
+    add_box(bm, 0.0, 0.0, 1.145, 0.036, 0.228, 2.29)
+    # Slim outer stepped casing beads (5.8cm outer profile + 3.4cm inner step)
+    add_box(bm, 0.0, -0.112, 1.15, 0.062, 0.016, 2.31)
+    add_box(bm, 0.0, 0.112, 1.15, 0.062, 0.016, 2.31)
+    add_box(bm, 0.0, -0.118, 1.15, 0.034, 0.010, 2.30)
+    add_box(bm, 0.0, 0.118, 1.15, 0.034, 0.010, 2.30)
     bm.to_mesh(obj.data)
     bm.free()
-    finalize_and_export(obj, "SM_SL_DoorJamb", bevel_width=0.004)
+    finalize_and_export(obj, "SM_SL_DoorJamb", bevel_width=0.003)
 
     clear_scene()
     obj = new_mesh_obj("SM_SL_DoorHeader")
     bm = bmesh.new()
-    add_box(bm, 0.0, 0.0, 0.025, 1.36, 0.26, 0.07)
+    add_box(bm, 0.0, 0.0, 0.022, 1.29, 0.232, 0.044)
+    add_box(bm, 0.0, -0.113, 0.026, 1.32, 0.016, 0.054)
+    add_box(bm, 0.0, 0.113, 0.026, 1.32, 0.016, 0.054)
     bm.to_mesh(obj.data)
     bm.free()
-    finalize_and_export(obj, "SM_SL_DoorHeader", bevel_width=0.004)
+    finalize_and_export(obj, "SM_SL_DoorHeader", bevel_width=0.003)
 
 
 def build_hinged_door(slatted=False):

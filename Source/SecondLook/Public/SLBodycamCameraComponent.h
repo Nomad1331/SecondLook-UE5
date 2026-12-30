@@ -61,6 +61,12 @@ public:
 	FVector2D CurrentGaitOffsetCm = FVector2D::ZeroVector;
 
 	UPROPERTY(BlueprintReadOnly, Category = "SecondLook|Camera")
+	FVector CurrentCameraOffsetCm = FVector::ZeroVector;
+
+	UPROPERTY(BlueprintReadOnly, Category = "SecondLook|Camera")
+	FRotator CurrentCameraOffsetRot = FRotator::ZeroRotator;
+
+	UPROPERTY(BlueprintReadOnly, Category = "SecondLook|Camera")
 	FRotator CurrentFlashlightOffset = FRotator::ZeroRotator;
 
 	UPROPERTY(BlueprintReadOnly, Category = "SecondLook|Camera")
@@ -101,6 +107,16 @@ public:
 		bool bReduceHeadBob,
 		FVector2D& OutBobCm,
 		float& OutRollDeg);
+
+	static void ComputeHandheldPitchAndSway(
+		float PhaseTimeSec,
+		float HorizontalSpeedCmPerSec,
+		bool bCrouched,
+		bool bSprinting,
+		bool bReduceHeadBob,
+		float& OutStepPitchDeg,
+		float& OutStepYawDeg,
+		float& OutForwardCm);
 
 	void RefreshCamOnlyActorsInWorld(bool bShowCamOnly);
 

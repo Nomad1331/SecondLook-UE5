@@ -88,6 +88,9 @@ struct SECONDLOOK_API FSLPlayerSettings
 	bool bReduceHeadBob = false;
 
 	UPROPERTY(BlueprintReadWrite, Category = "SecondLook|Settings")
+	bool bInvertLookY = false;
+
+	UPROPERTY(BlueprintReadWrite, Category = "SecondLook|Settings")
 	float MouseSensitivity = 0.70f;
 
 	UPROPERTY(BlueprintReadWrite, Category = "SecondLook|Settings")

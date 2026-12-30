@@ -89,12 +89,13 @@ namespace
 
 		OutTitle = TEXT("SECOND LOOK // PAUSE");
 		OutSubtitle = Campaign ? Campaign->GetCurrentObjectiveHint() : TEXT("INVESTIGATION SUSPENDED");
-		OutActionIds = { TEXT("Resume"), TEXT("Sensitivity"), TEXT("Gamma"), TEXT("HeadBob"), TEXT("SaveQuit") };
+		OutActionIds = { TEXT("Resume"), TEXT("Sensitivity"), TEXT("Gamma"), TEXT("HeadBob"), TEXT("InvertY"), TEXT("SaveQuit") };
 		OutLabels = {
 			TEXT("RESUME INVESTIGATION"),
 			FString::Printf(TEXT("LOOK SENSITIVITY  < %.2f >"), GM->SaveState.Settings.MouseSensitivity),
 			FString::Printf(TEXT("EXPOSURE GAMMA    < %+0.2f >"), GM->SaveState.Settings.GammaOffset),
 			FString::Printf(TEXT("REDUCE HEAD-BOB   [%s]"), GM->SaveState.Settings.bReduceHeadBob ? TEXT("ON") : TEXT("OFF")),
+			FString::Printf(TEXT("INVERT LOOK Y     [%s]"), GM->SaveState.Settings.bInvertLookY ? TEXT("ON") : TEXT("OFF")),
 			TEXT("SAVE & MAIN MENU")
 		};
 	}
@@ -107,13 +108,14 @@ ASLHUD::ASLHUD()
 FSLHudLayoutSnapshot ASLHUD::ComputeResponsiveLayout(float ViewW, float ViewH)
 {
 	const TArray<FString> DefaultIds = {
-		TEXT("Resume"), TEXT("Sensitivity"), TEXT("Gamma"), TEXT("HeadBob"), TEXT("SaveQuit")
+		TEXT("Resume"), TEXT("Sensitivity"), TEXT("Gamma"), TEXT("HeadBob"), TEXT("InvertY"), TEXT("SaveQuit")
 	};
 	const TArray<FString> DefaultLabels = {
 		TEXT("RESUME INVESTIGATION"),
 		TEXT("LOOK SENSITIVITY  < 0.70 >"),
 		TEXT("EXPOSURE GAMMA    < 0.00 >"),
 		TEXT("REDUCE HEAD-BOB   [OFF]"),
+		TEXT("INVERT LOOK Y     [OFF]"),
 		TEXT("SAVE & MAIN MENU")
 	};
 	return ComputeMenuVariantLayout(ViewW, ViewH, DefaultIds.Num(), DefaultIds, DefaultLabels);
@@ -411,9 +413,9 @@ void ASLHUD::DrawHUD()
 		const int32 SafeFocus = (Ids.Num() > 0) ? ((FocusedMenuIndex % Ids.Num() + Ids.Num()) % Ids.Num()) : 0;
 
 		const float Scale = FMath::Clamp(FMath::Min(W / 1920.0f, H / 1080.0f), 0.55f, 1.8f);
-		DrawRect(FLinearColor(0.0f, 0.0f, 0.01f, GM->bIsMainMenu ? 0.54f : 0.74f), 0.0f, 0.0f, W, H);
+		DrawRect(FLinearColor(0.0f, 0.0f, 0.01f, GM->bIsMainMenu ? 0.16f : 0.74f), 0.0f, 0.0f, W, H);
 		const FBox2D& MP = MenuLayout.MenuPanelRect;
-		DrawRect(FLinearColor(0.05f, 0.06f, 0.08f, 0.94f), MP.Min.X, MP.Min.Y, MP.GetSize().X, MP.GetSize().Y);
+		DrawRect(FLinearColor(0.04f, 0.05f, 0.06f, GM->bIsMainMenu ? 0.44f : 0.94f), MP.Min.X, MP.Min.Y, MP.GetSize().X, MP.GetSize().Y);
 		DrawText(Title, FLinearColor(0.96f, 0.94f, 0.90f, 1.0f), MP.Min.X + 26.0f * Scale, MP.Min.Y + 16.0f * Scale, GEngine->GetLargeFont(), 1.1f * FMath::Clamp(Scale, 0.75f, 1.25f));
 		TArray<FString> SubLines;
 		Subtitle.ParseIntoArrayLines(SubLines);
@@ -481,6 +483,11 @@ void ASLHUD::AdjustFocusedMenu(float DirectionSign)
 		GM->SaveState.Settings.bReduceHeadBob = !GM->SaveState.Settings.bReduceHeadBob;
 		GM->SaveCurrentState();
 	}
+	else if (ActionId == TEXT("InvertY"))
+	{
+		GM->SaveState.Settings.bInvertLookY = !GM->SaveState.Settings.bInvertLookY;
+		GM->SaveCurrentState();
+	}
 }
 
 bool ASLHUD::ActivateFocusedMenuItem()
@@ -500,7 +507,7 @@ bool ASLHUD::ActivateFocusedMenuItem()
 		GM->SetPauseMenuOpen(false);
 		return true;
 	}
-	if (ActionId == TEXT("Sensitivity") || ActionId == TEXT("Gamma") || ActionId == TEXT("HeadBob"))
+	if (ActionId == TEXT("Sensitivity") || ActionId == TEXT("Gamma") || ActionId == TEXT("HeadBob") || ActionId == TEXT("InvertY"))
 	{
 		AdjustFocusedMenu(1.0f);
 		return true;

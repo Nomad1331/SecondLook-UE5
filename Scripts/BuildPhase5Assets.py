@@ -63,98 +63,95 @@ def rebuild_main_menu_level():
 
     wall_m = editor_asset_lib.load_asset("/Game/Meshes/House/SM_SL_WallPanel_1m")
     slab_m = editor_asset_lib.load_asset("/Game/Meshes/House/SM_SL_FloorSlab_1m")
-    shade_m = editor_asset_lib.load_asset("/Game/Meshes/House/SM_SL_LampShade")
     door_m = editor_asset_lib.load_asset("/Game/Meshes/House/SM_SL_Door")
+    pipes_m = editor_asset_lib.load_asset("/Game/ExternalCC0/Props/SM_CC0_modular_pipes")
     mat_grime = editor_asset_lib.load_asset("/Game/Materials/M_SL_BasementGrime")
+    mat_concrete = editor_asset_lib.load_asset("/Game/Materials/M_SL_ConcretePoured")
     mat_brick = editor_asset_lib.load_asset("/Game/Materials/M_SL_BrickInterior")
-    mat_drywall = editor_asset_lib.load_asset("/Game/Materials/M_SL_DrywallMatte")
-    mat_steel = editor_asset_lib.load_asset("/Game/StarterContent/Materials/M_Metal_Steel")
-    mat_walnut = editor_asset_lib.load_asset("/Game/StarterContent/Materials/M_Wood_Walnut")
-    manny_sk = editor_asset_lib.load_asset("/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple")
-    idle_anim = editor_asset_lib.load_asset("/Game/Characters/Mannequins/Anims/Unarmed/MM_Idle")
-    mat_mimic = editor_asset_lib.load_asset("/Game/Materials/M_SL_MimicSilhouette")
+    mat_water = editor_asset_lib.load_asset("/Game/Materials/M_SL_FloodWater")
+    mat_darkwood = editor_asset_lib.load_asset("/Game/Materials/M_SL_DarkWoodDoor")
+    hollow_sk = editor_asset_lib.load_asset("/Game/Characters/HollowGuest/SKM_SL_HollowGuest")
+    idle_anim = editor_asset_lib.load_asset("/Game/Characters/HollowGuest/Anim_HG_Idle")
 
-    # Dark concrete corridor shell X=[-420..520], Y=[-135..135], Z=[0..275]
+    # Damp industrial concrete + brick corridor matching MainMenu_Vista1.png!
     floor_actor = spawn_mesh(slab_m, (50, 0, 0), scale=(9.6, 2.9, 1.0), label="MenuCorridor_Floor", mat=mat_grime)
     f_orig, f_ext = floor_actor.get_actor_bounds(False)
     floor_top_z = f_orig.z + f_ext.z
-    spawn_mesh(slab_m, (50, 0, 275), scale=(9.6, 2.9, 1.0), label="MenuCorridor_Ceiling", mat=mat_drywall)
-    spawn_mesh(wall_m, (50, -135, 0), scale=(9.6, 1.0, 0.92), label="MenuCorridor_SouthWall", mat=mat_brick)
-    spawn_mesh(wall_m, (50, 135, 0), scale=(9.6, 1.0, 0.92), label="MenuCorridor_NorthWall", mat=mat_brick)
-    spawn_mesh(wall_m, (520, 0, 0), rot=make_rot(yaw=90.0), scale=(2.9, 1.0, 0.92), label="MenuCorridor_EndWall", mat=mat_grime)
-    spawn_mesh(wall_m, (-420, 0, 0), rot=make_rot(yaw=90.0), scale=(2.9, 1.0, 0.92), label="MenuCorridor_BackWall", mat=mat_brick)
-    spawn_mesh(door_m, (508, -56, floor_top_z + 1.0), rot=make_rot(yaw=90.0), scale=(1.0, 1.0, 1.0), label="MenuCorridor_FarDoor", mat=mat_walnut)
+    water_plane = editor_asset_lib.load_asset("/Engine/BasicShapes/Plane.Plane")
+    if water_plane and mat_water:
+        spawn_mesh(water_plane, (160, 10, floor_top_z + 0.35), scale=(4.8, 2.2, 1.0), label="MenuCorridor_WetSheen", mat=mat_water, collision="NoCollision")
+    spawn_mesh(slab_m, (50, 0, 275), scale=(9.6, 2.9, 1.0), label="MenuCorridor_Ceiling", mat=mat_grime)
+    for w_lbl, w_loc, w_rot, w_sc in (
+        ("MenuCorridor_SouthWall", (50, -135, 0), make_rot(), (9.6, 1.0, 0.92)),
+        ("MenuCorridor_NorthWall", (50, 135, 0), make_rot(), (9.6, 1.0, 0.92)),
+        ("MenuCorridor_BackWall", (-420, 0, 0), make_rot(yaw=90.0), (2.9, 1.0, 0.92)),
+    ):
+        wa = spawn_mesh(wall_m, w_loc, rot=w_rot, scale=w_sc, label=w_lbl, mat=mat_brick)
+        if wa.static_mesh_component.get_num_materials() > 1:
+            wa.static_mesh_component.set_material(1, mat_brick)
+    ea = spawn_mesh(wall_m, (520, 0, 0), rot=make_rot(yaw=90.0), scale=(2.9, 1.0, 0.92), label="MenuCorridor_EndWall", mat=mat_concrete)
+    if ea.static_mesh_component.get_num_materials() > 1:
+        ea.static_mesh_component.set_material(1, mat_concrete)
+    spawn_mesh(door_m, (508, -56, floor_top_z + 1.0), rot=make_rot(yaw=90.0), scale=(1.0, 1.0, 1.0), label="MenuCorridor_FarDoor", mat=mat_darkwood)
 
-    # Overhead amber corridor lamp + dark backlit silhouette in corridor depth
-    spawn_mesh(shade_m, (210, 0, 260), scale=(1.1, 1.1, 1.1), label="MenuCorridor_LampShade", mat=mat_steel, collision="NoCollision")
-    spawn_pendant_spot((210, 0, 245), (1.0, 0.64, 0.34), 120.0, 340.0, "MenuCorridor_LampSpot", pitch=-84.0, yaw=0.0, outer_cone=70.0)
-    spawn_pendant_spot((390, 0, 235), (0.34, 0.48, 0.65), 42.0, 260.0, "MenuCorridor_RimFill", pitch=-75.0, yaw=180.0, outer_cone=68.0)
+    # Match MainMenu_Vista1.png: off-axis cool-white handheld flashlight grazing right wall + ambient corridor visibility (ZERO orange!)
+    sky = level_lib.spawn_actor_from_class(unreal.SkyLight, unreal.Vector(0, 0, 400))
+    sky.set_actor_label("MenuCorridor_SkyLight")
+    sky.light_component.set_editor_property("intensity", 0.34)
+    sky.light_component.set_editor_property("light_color", unreal.Color(156, 168, 162, 255))
+    sky.light_component.set_editor_property("cast_shadows", False)
 
-    if manny_sk:
-        sk_actor = level_lib.spawn_actor_from_class(unreal.SkeletalMeshActor, unreal.Vector(285, 36, floor_top_z + 1.0), make_rot(yaw=90.0))
+    beam = spawn_pendant_spot((-245, -10, 130), (0.91, 0.94, 0.90), 290.0, 1050.0, "MenuCorridor_Flashlight", pitch=-4.0, yaw=8.5, outer_cone=46.0)
+    beam.spot_light_component.set_editor_property("inner_cone_angle", 14.0)
+    beam.spot_light_component.set_editor_property("cast_shadows", True)
+    spawn_pendant_spot((260, 15, 225), (0.74, 0.79, 0.76), 34.0, 440.0, "MenuCorridor_DepthFill", pitch=-78.0, yaw=180.0, outer_cone=84.0)
+
+    fog = level_lib.spawn_actor_from_class(unreal.ExponentialHeightFog, unreal.Vector(0, 0, 140))
+    fog.set_actor_label("MenuCorridor_Fog")
+    fc = fog.component
+    fc.set_fog_density(0.010)
+    fc.set_fog_height_falloff(0.12)
+    fc.set_fog_inscattering_color(unreal.LinearColor(0.025, 0.028, 0.026, 1.0))
+    fc.set_volumetric_fog(True)
+    fc.set_volumetric_fog_scattering_distribution(0.70)
+    fc.set_volumetric_fog_albedo(unreal.Color(145, 155, 148, 255))
+
+    if hollow_sk:
+        # Hollow Guest faces camera (-X -> local +Y @ yaw=+90) clearly visible beside panel!
+        sk_actor = level_lib.spawn_actor_from_class(unreal.SkeletalMeshActor, unreal.Vector(280, 48, floor_top_z + 1.0), make_rot(yaw=90.0))
         sk_actor.set_actor_label("MenuCorridor_Silhouette")
         skc = sk_actor.skeletal_mesh_component
-        skc.set_skeletal_mesh_asset(manny_sk)
-        if mat_mimic:
-            for i in range(skc.get_num_materials()):
-                skc.set_material(i, mat_mimic)
+        skc.set_skeletal_mesh_asset(hollow_sk)
         if idle_anim:
             skc.set_animation_mode(unreal.AnimationMode.ANIMATION_SINGLE_NODE)
             skc.override_animation_data(idle_anim, True, True)
+
+    dust_asset = editor_asset_lib.load_asset("/Game/StarterContent/Particles/P_Ambient_Dust")
+    if dust_asset:
+        for d_idx, d_loc in enumerate(((-90, 0, 130), (140, 10, 130))):
+            em = level_lib.spawn_actor_from_class(unreal.Emitter, unreal.Vector(*d_loc))
+            em.set_actor_label(f"MenuCorridor_Dust_{d_idx}")
+            psc = em.get_editor_property("particle_system_component")
+            if psc:
+                psc.set_template(dust_asset)
 
     pp = level_lib.spawn_actor_from_class(unreal.PostProcessVolume, unreal.Vector(0, 0, 0))
     pp.set_actor_label("MenuCorridor_PP")
     pp.set_editor_property("unbound", True)
     settings = pp.get_editor_property("settings")
     settings.set_editor_property("override_auto_exposure_bias", True)
-    settings.set_editor_property("auto_exposure_bias", -0.25)
+    settings.set_editor_property("auto_exposure_bias", 0.25)
+    settings.set_editor_property("override_auto_exposure_min_brightness", True)
+    settings.set_editor_property("auto_exposure_min_brightness", 0.14)
     settings.set_editor_property("override_vignette_intensity", True)
-    settings.set_editor_property("vignette_intensity", 0.52)
+    settings.set_editor_property("vignette_intensity", 0.16)
     pp.set_editor_property("settings", settings)
 
     ps = level_lib.spawn_actor_from_class(unreal.PlayerStart, unreal.Vector(-260, 0, 95), make_rot(pitch=-3.0, yaw=3.0))
     ps.set_actor_label("PlayerStart_MainMenu")
 
-    # Replace legacy Phase 2 crimson cube block with an eerie dark crimson-fresnel CamOnly silhouette beside D_Living_HallA
-    cam_mat_path = "/Game/Materials/M_SL_CamOnlyCrimson"
-    if editor_asset_lib.does_asset_exist(cam_mat_path):
-        editor_asset_lib.delete_asset(cam_mat_path)
-    cam_mat = asset_tools.create_asset("M_SL_CamOnlyCrimson", "/Game/Materials", unreal.Material, unreal.MaterialFactoryNew())
-    cam_mat.set_editor_property("used_with_skeletal_mesh", True)
-    c_base = mat_lib.create_material_expression(cam_mat, unreal.MaterialExpressionConstant3Vector, -360, -80)
-    c_base.set_editor_property("constant", unreal.LinearColor(0.015, 0.005, 0.005, 1.0))
-    c_rough = mat_lib.create_material_expression(cam_mat, unreal.MaterialExpressionConstant, -360, 40)
-    c_rough.set_editor_property("r", 0.90)
-    c_fres = mat_lib.create_material_expression(cam_mat, unreal.MaterialExpressionFresnel, -380, 140)
-    c_fres.set_editor_property("exponent", 3.6)
-    c_rim = mat_lib.create_material_expression(cam_mat, unreal.MaterialExpressionConstant3Vector, -380, 240)
-    c_rim.set_editor_property("constant", unreal.LinearColor(0.45, 0.04, 0.04, 1.0))
-    c_mul = mat_lib.create_material_expression(cam_mat, unreal.MaterialExpressionMultiply, -180, 160)
-    mat_lib.connect_material_expressions(c_fres, "", c_mul, "A")
-    mat_lib.connect_material_expressions(c_rim, "", c_mul, "B")
-    mat_lib.connect_material_property(c_base, "", unreal.MaterialProperty.MP_BASE_COLOR)
-    mat_lib.connect_material_property(c_rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
-    mat_lib.connect_material_property(c_mul, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
-    mat_lib.recompile_material(cam_mat)
-    editor_asset_lib.save_asset(cam_mat_path)
-
-    manny_sk = editor_asset_lib.load_asset("/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple")
-    idle_anim = editor_asset_lib.load_asset("/Game/Characters/Mannequins/Anims/Unarmed/MM_Idle")
-    if manny_sk:
-        cam_actor = level_lib.spawn_actor_from_class(unreal.SkeletalMeshActor, unreal.Vector(-52.0, 95.0, 2.0), make_rot(yaw=-135.0))
-        cam_actor.set_actor_label("CamOnly_HallA_Marker")
-        cam_actor.tags = [unreal.Name("SL_CamOnly")]
-        cam_actor.set_actor_hidden_in_game(True)
-        c_skc = cam_actor.skeletal_mesh_component
-        c_skc.set_skeletal_mesh_asset(manny_sk)
-        for i in range(c_skc.get_num_materials()):
-            c_skc.set_material(i, cam_mat)
-        if idle_anim:
-            c_skc.set_animation_mode(unreal.AnimationMode.ANIMATION_SINGLE_NODE)
-            c_skc.override_animation_data(idle_anim, True, True)
-
     level_sub.save_current_level()
-    unreal.log("SL_PHASE5: Built atmospheric L_MainMenu corridor + Mimic silhouette.")
+    unreal.log("SL_PHASE5: Built atmospheric L_MainMenu corridor + Hollow Guest silhouette.")
 
 
 def spawn_evidence_actor(ev_cls, ev_id, ev_kind, loc, mesh, mat, mesh_scale, min_act, unlocks_act,
@@ -200,11 +197,11 @@ def populate_house_campaign():
     hdr_sm = editor_asset_lib.load_asset("/Game/Meshes/House/SM_SL_DoorHeader")
 
     mat_steel = editor_asset_lib.load_asset("/Game/StarterContent/Materials/M_Metal_Steel")
-    mat_rust = editor_asset_lib.load_asset("/Game/StarterContent/Materials/M_Metal_Rust")
-    mat_walnut = editor_asset_lib.load_asset("/Game/StarterContent/Materials/M_Wood_Walnut")
-    mat_oak = editor_asset_lib.load_asset("/Game/StarterContent/Materials/M_Wood_Oak")
+    mat_rust = editor_asset_lib.load_asset("/Game/Materials/M_SL_MetalRust")
+    mat_walnut = editor_asset_lib.load_asset("/Game/Materials/M_SL_DarkWoodDoor")
+    mat_oak = editor_asset_lib.load_asset("/Game/Materials/M_SL_FurnitureWood")
     mat_paper = editor_asset_lib.load_asset("/Game/Materials/M_SL_DrywallMatte")
-    mat_dark = editor_asset_lib.load_asset("/Game/Materials/M_SL_PortraitArt")
+    mat_dark = editor_asset_lib.load_asset("/Game/Materials/M_SL_TornFabric")
 
     # Ensure sculpted multi-part furniture uses exact per-poly collision so tabletop clues never sit inside convex tents
     for mesh_name in ("SM_SL_StudyDesk", "SM_SL_KitchenCounter", "SM_SL_BathroomVanity", "SM_SL_DiningTable"):
@@ -272,43 +269,19 @@ def populate_house_campaign():
         is_secret=True, req_sensor=False
     )
 
-    # Replace legacy Phase 2 crimson cube block with an eerie dark crimson-fresnel CamOnly silhouette beside D_Living_HallA
-    cam_mat_path = "/Game/Materials/M_SL_CamOnlyCrimson"
-    if editor_asset_lib.does_asset_exist(cam_mat_path):
-        editor_asset_lib.delete_asset(cam_mat_path)
-    cam_mat = asset_tools.create_asset("M_SL_CamOnlyCrimson", "/Game/Materials", unreal.Material, unreal.MaterialFactoryNew())
-    cam_mat.set_editor_property("used_with_skeletal_mesh", True)
-    c_base = mat_lib.create_material_expression(cam_mat, unreal.MaterialExpressionConstant3Vector, -360, -80)
-    c_base.set_editor_property("constant", unreal.LinearColor(0.015, 0.005, 0.005, 1.0))
-    c_rough = mat_lib.create_material_expression(cam_mat, unreal.MaterialExpressionConstant, -360, 40)
-    c_rough.set_editor_property("r", 0.90)
-    c_fres = mat_lib.create_material_expression(cam_mat, unreal.MaterialExpressionFresnel, -380, 140)
-    c_fres.set_editor_property("exponent", 3.6)
-    c_rim = mat_lib.create_material_expression(cam_mat, unreal.MaterialExpressionConstant3Vector, -380, 240)
-    c_rim.set_editor_property("constant", unreal.LinearColor(0.45, 0.04, 0.04, 1.0))
-    c_mul = mat_lib.create_material_expression(cam_mat, unreal.MaterialExpressionMultiply, -180, 160)
-    mat_lib.connect_material_expressions(c_fres, "", c_mul, "A")
-    mat_lib.connect_material_expressions(c_rim, "", c_mul, "B")
-    mat_lib.connect_material_property(c_base, "", unreal.MaterialProperty.MP_BASE_COLOR)
-    mat_lib.connect_material_property(c_rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
-    mat_lib.connect_material_property(c_mul, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
-    mat_lib.recompile_material(cam_mat)
-    editor_asset_lib.save_asset(cam_mat_path)
-
-    manny_sk = editor_asset_lib.load_asset("/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple")
-    idle_anim = editor_asset_lib.load_asset("/Game/Characters/Mannequins/Anims/Unarmed/MM_Idle")
-    if manny_sk:
+    hollow_sk = editor_asset_lib.load_asset("/Game/Characters/HollowGuest/SKM_SL_HollowGuest")
+    peek_anim = editor_asset_lib.load_asset("/Game/Characters/HollowGuest/Anim_HG_DoorPeek")
+    if hollow_sk:
+        # Hollow Guest visible ONLY when Evidence Cam is raised (local +Y @ yaw=-135 faces SE toward HallwayA!)
         cam_actor = level_lib.spawn_actor_from_class(unreal.SkeletalMeshActor, unreal.Vector(-52.0, 95.0, 2.0), make_rot(yaw=-135.0))
         cam_actor.set_actor_label("CamOnly_HallA_Marker")
         cam_actor.tags = [unreal.Name("SL_CamOnly")]
         cam_actor.set_actor_hidden_in_game(True)
         c_skc = cam_actor.skeletal_mesh_component
-        c_skc.set_skeletal_mesh_asset(manny_sk)
-        for i in range(c_skc.get_num_materials()):
-            c_skc.set_material(i, cam_mat)
-        if idle_anim:
+        c_skc.set_skeletal_mesh_asset(hollow_sk)
+        if peek_anim:
             c_skc.set_animation_mode(unreal.AnimationMode.ANIMATION_SINGLE_NODE)
-            c_skc.override_animation_data(idle_anim, True, True)
+            c_skc.override_animation_data(peek_anim, True, True)
 
     level_sub.save_current_level()
     unreal.log("SL_PHASE5: Populated 4-Act Evidence clues + True Basement Bulkhead in L_SuburbanHouse.")

@@ -149,6 +149,13 @@ private:
 	float TimeInStateSec = 1.0f;
 	float AudioMimicCooldownSec = 2.0f;
 	float UncannyTiltDeg = 0.0f;
+	bool bPlayingStalkAnim = false;
+
+	UPROPERTY(Transient)
+	TObjectPtr<class UAnimSequence> CachedIdleAnim = nullptr;
+
+	UPROPERTY(Transient)
+	TObjectPtr<class UAnimSequence> CachedStalkAnim = nullptr;
 
 	void RefreshHouseSpec();
 	void UpdatePerceptionFacts(

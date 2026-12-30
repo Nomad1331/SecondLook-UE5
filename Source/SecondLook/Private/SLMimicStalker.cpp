@@ -27,7 +27,7 @@ ASLMimicStalker::ASLMimicStalker()
 	StalkerMesh = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("StalkerMesh"));
 	StalkerMesh->SetupAttachment(StalkerRoot);
 	StalkerMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	// SKM_Manny_Simple local forward is +Y; align cleanly to StalkerRoot +X
+	// SKM_SL_HollowGuest exports facing UE +Y; -90 deg aligns local face onto actor +X forward cleanly
 	StalkerMesh->SetRelativeRotation(FRotator(0.0f, -90.0f, 0.0f));
 
 	Perception = CreateDefaultSubobject<USLGazePerceptionComponent>(TEXT("Perception"));
@@ -41,24 +41,22 @@ void ASLMimicStalker::BeginPlay()
 
 	if (StalkerMesh)
 	{
+		// Always override serialized .umap subobject rotation so local +Y faces actor +X cleanly
+		StalkerMesh->SetRelativeRotation(FRotator(0.0f, -90.0f, 0.0f));
 		if (!StalkerMesh->GetSkeletalMeshAsset())
 		{
-			if (USkeletalMesh* Manny = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple")))
+			if (USkeletalMesh* GuestMesh = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Characters/HollowGuest/SKM_SL_HollowGuest.SKM_SL_HollowGuest")))
 			{
-				StalkerMesh->SetSkeletalMeshAsset(Manny);
+				StalkerMesh->SetSkeletalMeshAsset(GuestMesh);
 			}
 		}
-		if (UMaterialInterface* MimicMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Materials/M_SL_MimicSilhouette.M_SL_MimicSilhouette")))
-		{
-			for (int32 i = 0; i < StalkerMesh->GetNumMaterials(); ++i)
-			{
-				StalkerMesh->SetMaterial(i, MimicMat);
-			}
-		}
-		if (UAnimSequence* IdleAnim = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Characters/Mannequins/Anims/Unarmed/MM_Idle.MM_Idle")))
+		CachedIdleAnim = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Characters/HollowGuest/Anim_HG_Idle.Anim_HG_Idle"));
+		CachedStalkAnim = LoadObject<UAnimSequence>(nullptr, TEXT("/Game/Characters/HollowGuest/Anim_HG_Stalk.Anim_HG_Stalk"));
+		if (CachedIdleAnim)
 		{
 			StalkerMesh->SetAnimationMode(EAnimationMode::AnimationSingleNode);
-			StalkerMesh->OverrideAnimationData(IdleAnim, true, true);
+			StalkerMesh->OverrideAnimationData(CachedIdleAnim, true, true);
+			bPlayingStalkAnim = false;
 		}
 		if (Perception)
 		{
@@ -275,10 +273,15 @@ void ASLMimicStalker::StepStalkerAI(
 	// Double-check stare-freeze hard guard BEFORE moving a single millimeter
 	if (CurrentState == ESLMimicState::ObserveFreeze || Blackboard.bLitByPlayerFlashlight || Blackboard.ObserveState != ESLObserveState::UnobservedShift)
 	{
-		UncannyTiltDeg = FMath::FInterpTo(UncannyTiltDeg, 12.0f, DeltaTime, 5.0f);
+		UncannyTiltDeg = FMath::FInterpTo(UncannyTiltDeg, 11.0f, DeltaTime, 5.0f);
 		if (StalkerMesh)
 		{
-			StalkerMesh->SetRelativeRotation(FRotator(UncannyTiltDeg, -90.0f, 0.0f));
+			StalkerMesh->SetRelativeRotation(FRotator(0.0f, -90.0f, UncannyTiltDeg));
+			if (bPlayingStalkAnim && CachedIdleAnim)
+			{
+				StalkerMesh->OverrideAnimationData(CachedIdleAnim, true, true);
+				bPlayingStalkAnim = false;
+			}
 		}
 		return;
 	}
@@ -286,7 +289,16 @@ void ASLMimicStalker::StepStalkerAI(
 	UncannyTiltDeg = FMath::FInterpTo(UncannyTiltDeg, 0.0f, DeltaTime, 6.0f);
 	if (StalkerMesh)
 	{
-		StalkerMesh->SetRelativeRotation(FRotator(UncannyTiltDeg, -90.0f, 0.0f));
+		StalkerMesh->SetRelativeRotation(FRotator(0.0f, -90.0f, UncannyTiltDeg));
+		const bool bWantsStalk = (CurrentState == ESLMimicState::UncannyLurk || CurrentState == ESLMimicState::CornerAmbush || CurrentState == ESLMimicState::Retreat);
+		if (bWantsStalk != bPlayingStalkAnim)
+		{
+			if (UAnimSequence* TargetAnim = bWantsStalk ? CachedStalkAnim.Get() : CachedIdleAnim.Get())
+			{
+				StalkerMesh->OverrideAnimationData(TargetAnim, true, true);
+				bPlayingStalkAnim = bWantsStalk;
+			}
+		}
 	}
 
 	if (CurrentState == ESLMimicState::UncannyLurk || CurrentState == ESLMimicState::CornerAmbush)
@@ -359,6 +371,10 @@ void ASLMimicStalker::Tick(float DeltaTime)
 void ASLMimicStalker::ResetStalker(const FVector& SpawnLoc, const FRotator& SpawnRot)
 {
 	SetActorLocationAndRotation(SpawnLoc, SpawnRot);
+	if (StalkerMesh)
+	{
+		StalkerMesh->SetRelativeRotation(FRotator(0.0f, -90.0f, 0.0f));
+	}
 	WaypointQueue.Reset();
 	CurrentState = ESLMimicState::DormantObserve;
 	TimeInStateSec = 1.0f;

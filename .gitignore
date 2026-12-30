@@ -31,3 +31,8 @@ Content/ExternalCC0/
 ConceptTargets/**/*.png
 ConceptTargets/**/*.jpg
 ConceptTargets/**/*.webp
+
+# Python bytecode caches
+__pycache__/
+**/__pycache__/
+*.pyc

@@ -130,6 +130,11 @@ public:
 	UFUNCTION(BlueprintPure, Category = "SecondLook|State")
 	bool IsGameplayInputBlocked() const;
 
+	/** Converts Mouse2D (+X right, +Y up) into yaw/pitch inputs compensating UE InputPitchScale polarity. */
+	static FVector2D ComputeNormalizedLookDelta(const FVector2D& RawAxis, float UserSens, bool bInvertLookY, float LegacyPitchScale);
+
+	void ApplyRawMouseLook(const FVector2D& RawAxis);
+
 protected:
 	void MoveInput(const FInputActionValue& Value);
 	void LookInput(const FInputActionValue& Value);

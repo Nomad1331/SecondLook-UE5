@@ -257,7 +257,7 @@ def import_fbx_mesh(fbx_name, dest_path="/Game/Meshes/House", use_complex_collis
     return sm
 
 
-def spawn_mesh(mesh, loc, rot=None, scale=(1.0, 1.0, 1.0), label="Mesh", mat=None, collision="BlockAll", hidden_in_game=False):
+def spawn_mesh(mesh, loc, rot=None, scale=(1.0, 1.0, 1.0), label="Mesh", mat=None, mat_slot1=None, collision="BlockAll", hidden_in_game=False):
     if rot is None:
         rot = make_rot()
     actor = level_lib.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector(*loc), rot)
@@ -267,6 +267,8 @@ def spawn_mesh(mesh, loc, rot=None, scale=(1.0, 1.0, 1.0), label="Mesh", mat=Non
     actor.set_actor_scale3d(unreal.Vector(*scale))
     if mat is not None:
         smc.set_material(0, mat)
+    if mat_slot1 is not None and smc.get_num_materials() > 1:
+        smc.set_material(1, mat_slot1)
     smc.set_collision_profile_name(collision)
     if hidden_in_game:
         actor.set_actor_hidden_in_game(True)
@@ -300,13 +302,15 @@ def spawn_door_actor(meshes, mats, door_id, loc, yaw_deg, is_slatted=False, lock
     return door
 
 
-def spawn_partition_wall(meshes, mats, label_prefix, axis, fixed_coord, u0, u1, z_base, wall_mat, openings=None, height=300.0, spawn_trim=True):
+def spawn_partition_wall(meshes, mats, label_prefix, axis, fixed_coord, u0, u1, z_base, wall_mat, openings=None, height=300.0, spawn_trim=True, trim_slot1=None):
     if openings is None:
         openings = []
     openings = sorted(openings, key=lambda o: o["u_center"])
     wall_mesh = meshes["SM_SL_WallPanel_1m"]
     cur_u = u0
     seg_idx = 0
+
+    slot1_mat = trim_slot1 if trim_slot1 is not None else (mats.get("trim_wood") if spawn_trim else wall_mat)
 
     def place_wall_block(a, b, z0, h, tag):
         length = b - a
@@ -321,7 +325,7 @@ def spawn_partition_wall(meshes, mats, label_prefix, axis, fixed_coord, u0, u1, 
         else:
             loc = (fixed_coord, center_u, z0)
             rot = make_rot(yaw=90.0)
-        spawn_mesh(wall_mesh, loc, rot=rot, scale=(sx, 1.0, sz), label=f"{label_prefix}_{tag}", mat=wall_mat)
+        spawn_mesh(wall_mesh, loc, rot=rot, scale=(sx, 1.0, sz), label=f"{label_prefix}_{tag}", mat=wall_mat, mat_slot1=slot1_mat)
 
     for op in openings:
         w = op["width"]
@@ -346,10 +350,10 @@ def spawn_partition_wall(meshes, mats, label_prefix, axis, fixed_coord, u0, u1, 
             for j_tag, ju in (("JL", oa), ("JR", ob)):
                 jloc = (ju, fixed_coord, z_base) if axis == "X" else (fixed_coord, ju, z_base)
                 spawn_mesh(meshes["SM_SL_DoorJamb"], jloc, rot=jamb_rot, scale=(1.0, 1.0, jamb_scale_z),
-                           label=f"{label_prefix}_{op['id']}_{j_tag}", mat=mats["oak"])
+                           label=f"{label_prefix}_{op['id']}_{j_tag}", mat=mats["trim_wood"])
             hloc = (uc, fixed_coord, z_base + oh - 1.0) if axis == "X" else (fixed_coord, uc, z_base + oh - 1.0)
             spawn_mesh(meshes["SM_SL_DoorHeader"], hloc, rot=jamb_rot, scale=(w / 120.0, 1.0, 1.0),
-                       label=f"{label_prefix}_{op['id']}_Top", mat=mats["oak"])
+                       label=f"{label_prefix}_{op['id']}_Top", mat=mats["trim_wood"])
 
         if dtype in ("Hinged", "ClosetSlatted", "StairDoor"):
             hinge_u = oa + 2.0
@@ -382,11 +386,13 @@ def spawn_practical_light(loc, color_rgb, intensity=12.0, radius=320.0, label="P
     slc.set_editor_property("intensity", intensity)
     slc.set_editor_property("light_color", unreal.Color(r=int(color_rgb[0]*255), g=int(color_rgb[1]*255), b=int(color_rgb[2]*255), a=255))
     slc.set_editor_property("attenuation_radius", radius)
-    slc.set_editor_property("inner_cone_angle", 32.0)
+    slc.set_editor_property("inner_cone_angle", 28.0)
     slc.set_editor_property("outer_cone_angle", outer_cone)
     slc.set_editor_property("cast_shadows", False)
     if bulb_mesh:
-        spawn_mesh(bulb_mesh, (loc[0], loc[1], loc[2] - 6.0), scale=(0.8, 0.8, 0.8),
+        # SM_CC0_modern_ceiling_lamp_01 bounds Z: [22.1..117.3]; scaled (0.72, 0.72, 0.44) -> top sits flush at ceiling!
+        mesh_loc = (loc[0], loc[1], loc[2] - 2.0)
+        spawn_mesh(bulb_mesh, mesh_loc, scale=(0.72, 0.72, 0.44),
                    label=f"{label}_Shade", mat=bulb_mat, collision="NoCollision")
     return bulb
 
@@ -433,7 +439,7 @@ def build_main_menu():
 def main():
     unreal.log("SL_PHASE1: Building zero-stretch triplanar materials & verified 3-level L_SuburbanHouse...")
 
-    fbx_names = sorted(f for f in os.listdir(FBX_DIR) if f.lower().endswith(".fbx"))
+    fbx_names = sorted(f for f in os.listdir(FBX_DIR) if f.lower().startswith("sm_") and f.lower().endswith(".fbx"))
     complex_collision_meshes = {
         "SM_SL_WallPanel_1m",
         "SM_SL_FloorSlab_1m",
@@ -453,45 +459,45 @@ def main():
         assert sm is not None, f"Failed to import {fname}"
         meshes[key] = sm
 
+    # Load all Phase 7 real CC0 2K PBR house materials + water surface
     mats = {
-        "wall_drywall": create_solid_material("M_SL_DrywallMatte", (0.58, 0.55, 0.50, 1.0), roughness=0.88),
-        "wall_panels": create_triplanar_pbr_material(
-            "M_SL_WallConcretePanel", "/Game/StarterContent/Textures/T_Concrete_Poured_D",
-            "/Game/StarterContent/Textures/T_Concrete_Poured_N", tile_cm=220.0, roughness=0.82, tint_rgba=(0.68, 0.68, 0.68, 1.0)),
-        "concrete_grime": create_triplanar_pbr_material(
-            "M_SL_BasementGrime", "/Game/StarterContent/Textures/T_Concrete_Grime_D",
-            "/Game/StarterContent/Textures/T_Concrete_Poured_N", tile_cm=240.0, roughness=0.76, tint_rgba=(0.56, 0.56, 0.56, 1.0)),
-        "concrete_poured": create_triplanar_pbr_material(
-            "M_SL_ConcretePoured", "/Game/StarterContent/Textures/T_Concrete_Poured_D",
-            "/Game/StarterContent/Textures/T_Concrete_Poured_N", tile_cm=220.0, roughness=0.78, tint_rgba=(0.62, 0.62, 0.62, 1.0)),
-        "tile_checker": create_triplanar_pbr_material(
-            "M_SL_KitchenTileFloor", "/Game/StarterContent/Textures/T_Concrete_Tiles_D",
-            "/Game/StarterContent/Textures/T_Concrete_Tiles_N", tile_cm=150.0, roughness=0.32, tint_rgba=(0.72, 0.72, 0.72, 1.0)),
-        "bath_tile_wall": create_triplanar_pbr_material(
-            "M_SL_BathroomTileWall", "/Game/StarterContent/Textures/T_Concrete_Tiles_D",
-            "/Game/StarterContent/Textures/T_Ceramic_Tile_N", tile_cm=120.0, roughness=0.36, tint_rgba=(0.68, 0.72, 0.74, 1.0)),
-        "walnut_worn": create_triplanar_pbr_material(
-            "M_SL_HardwoodFloorWorn", "/Game/StarterContent/Textures/T_Wood_Floor_Walnut_D",
-            "/Game/StarterContent/Textures/T_Wood_Floor_Walnut_N", tile_cm=160.0, roughness=0.38, tint_rgba=(0.68, 0.60, 0.52, 1.0)),
-        "walnut_pol": create_triplanar_pbr_material(
-            "M_SL_HardwoodFloorPolished", "/Game/StarterContent/Textures/T_Wood_Floor_Walnut_D",
-            "/Game/StarterContent/Textures/T_Wood_Floor_Walnut_N", tile_cm=160.0, roughness=0.28, tint_rgba=(0.72, 0.64, 0.56, 1.0)),
-        "brick_old": create_triplanar_pbr_material(
-            "M_SL_BrickInterior", "/Game/StarterContent/Textures/T_Brick_Clay_Old_D",
-            "/Game/StarterContent/Textures/T_Brick_Clay_Old_N", tile_cm=160.0, roughness=0.84, tint_rgba=(0.72, 0.64, 0.60, 1.0)),
-        "walnut_dark": editor_asset_lib.load_asset("/Game/StarterContent/Materials/M_Wood_Walnut"),
-        "oak": editor_asset_lib.load_asset("/Game/StarterContent/Materials/M_Wood_Oak"),
-        "marble": editor_asset_lib.load_asset("/Game/StarterContent/Materials/M_Rock_Marble_Polished"),
-        "slate": editor_asset_lib.load_asset("/Game/StarterContent/Materials/M_Rock_Slate"),
+        "wall_drywall": editor_asset_lib.load_asset("/Game/Materials/M_SL_DrywallMatte"),
+        "wall_panels": editor_asset_lib.load_asset("/Game/Materials/M_SL_WallConcretePanel"),
+        "wallpaper": editor_asset_lib.load_asset("/Game/Materials/M_SL_AgedWallpaper"),
+        "trim_wood": editor_asset_lib.load_asset("/Game/Materials/M_SL_TrimWood"),
+        "concrete_grime": editor_asset_lib.load_asset("/Game/Materials/M_SL_BasementGrime"),
+        "concrete_poured": editor_asset_lib.load_asset("/Game/Materials/M_SL_ConcretePoured"),
+        "tile_checker": editor_asset_lib.load_asset("/Game/Materials/M_SL_KitchenTileFloor"),
+        "hall_mosaic": editor_asset_lib.load_asset("/Game/Materials/M_SL_HallMosaicFloor"),
+        "bath_tile_wall": editor_asset_lib.load_asset("/Game/Materials/M_SL_BathroomTileWall"),
+        "walnut_worn": editor_asset_lib.load_asset("/Game/Materials/M_SL_HardwoodFloorWorn"),
+        "walnut_pol": editor_asset_lib.load_asset("/Game/Materials/M_SL_HardwoodFloorPolished"),
+        "brick_old": editor_asset_lib.load_asset("/Game/Materials/M_SL_BrickInterior"),
+        "walnut_dark": editor_asset_lib.load_asset("/Game/Materials/M_SL_DarkWoodDoor"),
+        "oak": editor_asset_lib.load_asset("/Game/Materials/M_SL_FurnitureWood"),
+        "marble": editor_asset_lib.load_asset("/Game/Materials/M_SL_MarbleVanity"),
+        "slate": editor_asset_lib.load_asset("/Game/Materials/M_SL_TornFabric"),
         "metal_steel": editor_asset_lib.load_asset("/Game/StarterContent/Materials/M_Metal_Steel"),
         "metal_nickel": editor_asset_lib.load_asset("/Game/StarterContent/Materials/M_Metal_Brushed_Nickel"),
-        "metal_rust": editor_asset_lib.load_asset("/Game/StarterContent/Materials/M_Metal_Rust"),
-        "mirror_silver": create_mirror_silver_material(),
+        "metal_rust": editor_asset_lib.load_asset("/Game/Materials/M_SL_MetalRust"),
+        "mirror_silver": editor_asset_lib.load_asset("/Game/Materials/M_SL_MirrorSilver"),
         "water_lake": create_flood_water_material(),
-        "portrait_canvas": create_solid_material("M_SL_PortraitArt", (0.14, 0.12, 0.10, 1.0), roughness=0.85),
+        "portrait_calm": editor_asset_lib.load_asset("/Game/Materials/M_SL_PortraitCalm"),
+        "portrait_canvas": editor_asset_lib.load_asset("/Game/Materials/M_SL_PortraitArt"),
+        "night_window": editor_asset_lib.load_asset("/Game/Materials/M_SL_NightWindow"),
     }
     for k, m in mats.items():
-        assert m is not None, f"Missing material {k}"
+        assert m is not None, f"Missing material {k} — run BuildPhase7MaterialsAndEntities.py first"
+
+    cc0_props = {}
+    for slug in (
+        "modern_ceiling_lamp_01", "pot_enamel_01", "cardboard_box_01",
+        "bleach_bottle", "wooden_bucket_01", "modular_pipes",
+        "metal_toolbox", "wooden_bookshelf_worn", "painted_wooden_cabinet",
+    ):
+        pm = editor_asset_lib.load_asset(f"/Game/ExternalCC0/Props/SM_CC0_{slug}")
+        assert pm is not None, f"Missing CC0 prop SM_CC0_{slug}"
+        cc0_props[slug] = pm
 
     build_main_menu()
 
@@ -507,25 +513,29 @@ def main():
     # =========================================================
     spawn_slab(meshes, mats, -600, 660, -550, 550, -300.0, "Slab_Basement_Floor", "concrete_grime")
     water_plane = editor_asset_lib.load_asset("/Engine/BasicShapes/Plane.Plane")
-    spawn_mesh(water_plane, (30, 0, -295.0), scale=(12.4, 10.8, 1.0), label="BasementStandingWater",
+    spawn_mesh(water_plane, (30, 0, -296.5), scale=(12.4, 10.8, 1.0), label="BasementStandingWater",
                mat=mats["water_lake"], collision="NoCollision")
 
-    # Ground Floor Z=0 (thickness 22cm overlap seals floor-to-basement joints cleanly)
-    spawn_slab(meshes, mats, -600, 120, -550, 550, 0.0, "Slab_Ground_West", "walnut_worn", thickness_scale=1.10)
+    # Ground Floor Z=0 (aged hardwood in rooms + worn mosaic hallway tile matching reference photos!)
+    spawn_slab(meshes, mats, -600, -100, -550, 550, 0.0, "Slab_Ground_West", "walnut_worn", thickness_scale=1.10)
+    spawn_slab(meshes, mats, -100, 120, -550, 250, 0.0, "Slab_Ground_HallA", "hall_mosaic", thickness_scale=1.10)
+    spawn_slab(meshes, mats, -100, 120, 250, 550, 0.0, "Slab_Ground_DiningWest", "walnut_worn", thickness_scale=1.10)
+    spawn_slab(meshes, mats, 120, 300, 250, 550, 0.0, "Slab_Ground_DiningEast", "walnut_worn", thickness_scale=1.10)
     spawn_slab(meshes, mats, 300, 660, -550, 120, 0.0, "Slab_Ground_EastSouth", "walnut_worn", thickness_scale=1.10)
     spawn_slab(meshes, mats, 300, 660, 120, 550, 0.0, "Slab_Ground_KitchenTile", "tile_checker", thickness_scale=1.10)
-    spawn_slab(meshes, mats, 120, 300, -550, -240, 0.0, "Slab_Ground_SouthStrip", "walnut_worn", thickness_scale=1.10)
-    spawn_slab(meshes, mats, 120, 300, 220, 550, 0.0, "Slab_Ground_NorthStrip", "walnut_pol", thickness_scale=1.10)
+    spawn_slab(meshes, mats, 120, 300, -550, -240, 0.0, "Slab_Ground_SouthStrip", "hall_mosaic", thickness_scale=1.10)
+    spawn_slab(meshes, mats, 120, 300, 220, 250, 0.0, "Slab_Ground_NorthStrip", "hall_mosaic", thickness_scale=1.10)
 
     # Upper Floor Z=320 (clean cutout X=[480,660], Y=[-360,100] for MainStairs)
-    spawn_slab(meshes, mats, -600, 180, -550, 550, 320.0, "Slab_Upper_West", "walnut_pol", thickness_scale=1.10)
+    spawn_slab(meshes, mats, -600, -100, -550, 550, 320.0, "Slab_Upper_West", "walnut_worn", thickness_scale=1.10)
+    spawn_slab(meshes, mats, -100, 180, -550, 550, 320.0, "Slab_Upper_HallB", "hall_mosaic", thickness_scale=1.10)
     spawn_slab(meshes, mats, 180, 480, -550, 280, 320.0, "Slab_Upper_MidSouth", "walnut_pol", thickness_scale=1.10)
     spawn_slab(meshes, mats, 180, 660, 280, 550, 320.0, "Slab_Upper_BathroomTile", "tile_checker", thickness_scale=1.10)
     spawn_slab(meshes, mats, 480, 660, 100, 280, 320.0, "Slab_Upper_LandingTop", "walnut_pol", thickness_scale=1.10)
     spawn_slab(meshes, mats, 480, 660, -550, -360, 320.0, "Slab_Upper_SoffitSE", "walnut_pol", thickness_scale=1.10)
 
     # Upper Ceiling / Roof Slab Z=640
-    spawn_slab(meshes, mats, -600, 660, -550, 550, 640.0, "Slab_Roof_Ceiling", "wall_drywall")
+    spawn_slab(meshes, mats, -600, 660, -550, 550, 640.0, "Slab_Roof_Ceiling", "wall_panels")
 
     # =========================================================
     # 2. FLOODED BASEMENT SHELL & VERIFIED STAIRCASE (yaw=0 climbs Y=+200 -> -240)
@@ -539,8 +549,8 @@ def main():
     spawn_partition_wall(meshes, mats, "Base_ShaftS", "X", -240, 120, 300, -300, mats["concrete_grime"], height=280, spawn_trim=False)
 
     cube_shape = editor_asset_lib.load_asset("/Engine/BasicShapes/Cube.Cube")
-    for px in (-340, -60, 420):
-        for py in (-260, 20, 290):
+    for px in (-360, -80, 380):
+        for py in (-120, 180):
             spawn_mesh(cube_shape, (px, py, -160), scale=(0.45, 0.45, 2.80), label=f"Base_Pillar_{px}_{py}", mat=mats["concrete_poured"])
 
     # FBX axis_forward=-Y climbs local -Y: yaw=0 at (210,+200,-300) ascends strictly inside Y=[+200 -> -240]
@@ -567,13 +577,14 @@ def main():
     spawn_partition_wall(meshes, mats, "G_Foyer_Living", "X", -100, -600, -100, 0, mats["wall_drywall"], openings=[
         {**conns["D_Foyer_Living"], "u_center": -350, "width": 120, "height": 230},
     ])
-    spawn_partition_wall(meshes, mats, "G_Dining_South", "X", 250, -100, 300, 0, mats["wall_drywall"], openings=[
+    spawn_partition_wall(meshes, mats, "G_Dining_South", "X", 250, -100, 300, 0, mats["brick_old"], openings=[
         {**conns["A_HallA_Dining"], "u_center": 10, "width": 120, "height": 250},
     ])
+    # Match GPT Dining/Kitchen target: distressed plaster Kitchen partition w/ exposed brick right Dining wall!
     spawn_partition_wall(meshes, mats, "G_Kitchen_West", "Y", 300, 120, 550, 0, mats["wall_drywall"], openings=[
         {**conns["A_Dining_Kitchen"], "u_center": 400, "width": 140, "height": 250},
     ])
-    spawn_partition_wall(meshes, mats, "G_Kitchen_South", "X", 120, 300, 660, 0, mats["wall_drywall"], openings=[
+    spawn_partition_wall(meshes, mats, "G_Kitchen_South", "X", 120, 300, 660, 0, mats["wall_panels"], openings=[
         {**conns["D_HallA_Kitchen"], "u_center": 390, "width": 120, "height": 230},
     ])
 
@@ -593,18 +604,19 @@ def main():
     # =========================================================
     # 4. UPPER FLOOR WALLS & BATHROOM TILED PERIMETER (Z=320 .. 620)
     # =========================================================
-    spawn_partition_wall(meshes, mats, "U_ExtSouth", "X", -550, -600, 660, 320, mats["wall_drywall"])
-    spawn_partition_wall(meshes, mats, "U_ExtNorth_W", "X", 550, -600, 180, 320, mats["wall_drywall"])
-    spawn_partition_wall(meshes, mats, "U_ExtNorth_Bath", "X", 550, 180, 660, 320, mats["bath_tile_wall"])
-    spawn_partition_wall(meshes, mats, "U_ExtWest", "Y", -600, -550, 550, 320, mats["wall_drywall"])
-    spawn_partition_wall(meshes, mats, "U_ExtEast_S", "Y", 660, -550, 280, 320, mats["wall_drywall"])
-    spawn_partition_wall(meshes, mats, "U_ExtEast_Bath", "Y", 660, 280, 550, 320, mats["bath_tile_wall"])
+    # Upper rooms use decayed wallpaper + peeling plaster with baseboards
+    spawn_partition_wall(meshes, mats, "U_ExtSouth", "X", -550, -600, 660, 320, mats["wallpaper"])
+    spawn_partition_wall(meshes, mats, "U_ExtNorth_W", "X", 550, -600, 180, 320, mats["wallpaper"])
+    spawn_partition_wall(meshes, mats, "U_ExtNorth_Bath", "X", 550, 180, 660, 320, mats["bath_tile_wall"], trim_slot1=mats["bath_tile_wall"])
+    spawn_partition_wall(meshes, mats, "U_ExtWest", "Y", -600, -550, 550, 320, mats["wallpaper"])
+    spawn_partition_wall(meshes, mats, "U_ExtEast_S", "Y", 660, -550, 280, 320, mats["wallpaper"])
+    spawn_partition_wall(meshes, mats, "U_ExtEast_Bath", "Y", 660, 280, 550, 320, mats["bath_tile_wall"], trim_slot1=mats["bath_tile_wall"])
 
-    spawn_partition_wall(meshes, mats, "U_SpineWest", "Y", -100, -550, 550, 320, mats["wall_drywall"], openings=[
+    spawn_partition_wall(meshes, mats, "U_SpineWest", "Y", -100, -550, 550, 320, mats["wallpaper"], openings=[
         {**conns["D_HallB_Closet"], "u_center": -320, "width": 120, "height": 230, "peek": True},
         {**conns["D_HallB_Master"], "u_center": 160, "width": 120, "height": 230},
     ])
-    spawn_partition_wall(meshes, mats, "U_Closet_Master", "X", -100, -600, -100, 320, mats["wall_drywall"], openings=[
+    spawn_partition_wall(meshes, mats, "U_Closet_Master", "X", -100, -600, -100, 320, mats["wallpaper"], openings=[
         {**conns["D_Closet_Master"], "u_center": -350, "width": 120, "height": 230},
     ])
     spawn_partition_wall(meshes, mats, "U_SpineEast", "Y", 180, -550, 550, 320, mats["wall_drywall"], openings=[
@@ -614,109 +626,137 @@ def main():
     spawn_partition_wall(meshes, mats, "U_Landing_Study", "X", 100, 180, 480, 320, mats["wall_drywall"], openings=[
         {**conns["D_Landing_Study"], "u_center": 330, "width": 120, "height": 230},
     ])
-    spawn_partition_wall(meshes, mats, "U_Landing_Bathroom", "X", 280, 180, 660, 320, mats["bath_tile_wall"], openings=[
+    spawn_partition_wall(meshes, mats, "U_Landing_Bathroom", "X", 280, 180, 660, 320, mats["bath_tile_wall"], trim_slot1=mats["bath_tile_wall"], openings=[
         {**conns["D_HallB_Bathroom"], "u_center": 360, "width": 120, "height": 230},
     ])
-    spawn_partition_wall(meshes, mats, "U_Study_StairSolid", "Y", 480, -550, -360, 320, mats["wall_drywall"])
-    spawn_partition_wall(meshes, mats, "U_Study_StairRail", "Y", 480, -360, 100, 320, mats["walnut_dark"], height=105.0, spawn_trim=False)
-    spawn_partition_wall(meshes, mats, "U_StairSouthRail", "X", -360, 480, 660, 320, mats["walnut_dark"], height=105.0, spawn_trim=False)
+    spawn_partition_wall(meshes, mats, "U_Study_StairSolid", "Y", 480, -550, -360, 320, mats["wallpaper"])
+    spawn_partition_wall(meshes, mats, "U_Study_StairRail", "Y", 480, -360, 100, 320, mats["trim_wood"], height=105.0, spawn_trim=False, trim_slot1=mats["trim_wood"])
+    spawn_partition_wall(meshes, mats, "U_StairSouthRail", "X", -360, 480, 660, 320, mats["trim_wood"], height=105.0, spawn_trim=False, trim_slot1=mats["trim_wood"])
 
     # =========================================================
-    # 5. GROUNDED PROPS (ZERO WALL/BASEBOARD CLIPPING)
+    # 5. GROUNDED PROPS & REAL CC0 CLUTTER (ZERO ORANGE WOOD)
     # =========================================================
     spawn_mesh(meshes["SM_SL_Nightstand"], (-535, -310, 0), rot=make_rot(yaw=90), label="Foyer_EntryStand", mat=mats["walnut_dark"])
-    spawn_mesh(meshes["SM_SL_PictureFrame"], (-585, -310, 168), rot=make_rot(yaw=90), label="Foyer_Portrait", mat=mats["oak"])
+    spawn_mesh(meshes["SM_SL_PictureFrame"], (-585, -310, 168), rot=make_rot(yaw=90), label="Foyer_Portrait", mat=mats["trim_wood"])
+    spawn_mesh(cube_shape, (-584.5, -310, 168), scale=(0.012, 0.54, 0.76), label="Foyer_PortraitCanvas", mat=mats["portrait_calm"])
 
     spawn_mesh(meshes["SM_SL_Sofa"], (-450, 260, 0), rot=make_rot(yaw=0), label="Living_Sofa", mat=mats["slate"])
     spawn_mesh(meshes["SM_SL_Chair"], (-260, 80, 0), rot=make_rot(yaw=140), label="Living_LoungeChair", mat=mats["walnut_dark"])
     spawn_mesh(meshes["SM_SL_PictureFrame"], (-585, 260, 175), rot=make_rot(yaw=90), label="Living_FrameWall", mat=mats["walnut_dark"])
+    spawn_mesh(cube_shape, (-584.5, 260, 175), scale=(0.012, 0.54, 0.76), label="Living_PortraitCanvas", mat=mats["portrait_canvas"])
+    spawn_mesh(cc0_props["wooden_bookshelf_worn"], (-410, 505, 0), rot=make_rot(yaw=0), label="Living_Bookshelf", collision="BlockAll")
+    spawn_mesh(cc0_props["painted_wooden_cabinet"], (-548, 25, 0), rot=make_rot(yaw=90), label="Living_Cabinet", collision="BlockAll")
+    # Night window overlooking dark trees on Living West exterior wall
+    spawn_mesh(cube_shape, (-588, 120, 162), scale=(0.04, 1.35, 1.55), label="Living_WestNightWindow", mat=mats["night_window"], collision="NoCollision")
 
-    # Recessed dark canvas inside HallA portraits (frame center X=105, canvas flush inside molding at X=106)
-    for idx, py in enumerate((-180, 20, 180)):
+    # Recessed real museum portraits inside HallA frames (no blank rectangles!)
+    for idx, (py, pmat) in enumerate(((-180, mats["portrait_calm"]), (20, mats["portrait_calm"]), (180, mats["portrait_canvas"]))):
         spawn_mesh(meshes["SM_SL_PictureFrame"], (105, py, 165), rot=make_rot(yaw=90), label=f"HallA_Portrait_{idx}", mat=mats["walnut_dark"])
-        spawn_mesh(cube_shape, (104.5, py, 165), scale=(0.012, 0.54, 0.76), label=f"HallA_PortraitCanvas_{idx}", mat=mats["portrait_canvas"])
+        spawn_mesh(cube_shape, (104.5, py, 165), scale=(0.012, 0.54, 0.76), label=f"HallA_PortraitCanvas_{idx}", mat=pmat)
 
-    spawn_mesh(meshes["SM_SL_DiningTable"], (90, 415, 0), rot=make_rot(yaw=0), label="Dining_Table", mat=mats["walnut_dark"])
+    spawn_mesh(meshes["SM_SL_DiningTable"], (90, 415, 0), rot=make_rot(yaw=0), label="Dining_Table", mat=mats["oak"])
     for cx, cy, cyaw in ((30, 340, 180), (150, 340, 180), (30, 490, 0), (150, 490, 0)):
         spawn_mesh(meshes["SM_SL_Chair"], (cx, cy, 0), rot=make_rot(yaw=cyaw), label=f"Dining_Chair_{cx}_{cy}", mat=mats["oak"])
 
-    # Kitchen counters cleanly offset >= 6cm off baseboards & non-intersecting at NE corner
+    # Kitchen counters + realistic enamel pot on counter matching GPT target shot!
     spawn_mesh(meshes["SM_SL_KitchenCounter"], (445, 496, 0), rot=make_rot(yaw=180), label="Kitchen_NorthCounter", mat=mats["marble"])
     spawn_mesh(meshes["SM_SL_KitchenCounter"], (606, 290, 0), rot=make_rot(yaw=90), label="Kitchen_EastCounter", mat=mats["marble"])
+    spawn_mesh(cc0_props["pot_enamel_01"], (590, 410, 90.0), rot=make_rot(yaw=25), label="Kitchen_EnamelPot", collision="BlockAll")
+    spawn_mesh(cc0_props["cardboard_box_01"], (345, 492, 0), rot=make_rot(yaw=12), label="Kitchen_StorageBox", collision="BlockAll")
 
     spawn_mesh(meshes["SM_SL_BedFrame"], (-470, 225, 320), rot=make_rot(yaw=-90), label="Master_Bed", mat=mats["walnut_dark"])
     spawn_mesh(meshes["SM_SL_Nightstand"], (-545, 75, 320), rot=make_rot(yaw=90), label="Master_Nightstand_S", mat=mats["oak"])
     spawn_mesh(meshes["SM_SL_Nightstand"], (-545, 375, 320), rot=make_rot(yaw=90), label="Master_Nightstand_N", mat=mats["oak"])
+    spawn_mesh(cc0_props["cardboard_box_01"], (-440, -490, 320), rot=make_rot(yaw=18), label="Closet_Box", collision="BlockAll")
 
     spawn_mesh(meshes["SM_SL_StudyDesk"], (330, -455, 320), rot=make_rot(yaw=0), label="Study_Desk", mat=mats["walnut_dark"])
     spawn_mesh(meshes["SM_SL_Chair"], (330, -370, 320), rot=make_rot(yaw=180), label="Study_DeskChair", mat=mats["slate"])
+    spawn_mesh(cc0_props["wooden_bookshelf_worn"], (235, -508, 320), rot=make_rot(yaw=0), label="Study_Bookshelf", collision="BlockAll")
 
-    # Bathroom Tub + Dedicated BathroomVanity (recessed sink basin) + Glossy MirrorSilver glass
+    # Bathroom Tub + Dedicated BathroomVanity + Bleach bottle/Bucket + Dirty MirrorSilver
     spawn_mesh(meshes["SM_SL_Bathtub"], (550, 465, 320), rot=make_rot(yaw=0), label="Bathroom_Bathtub", mat=mats["marble"])
     spawn_mesh(meshes["SM_SL_BathroomVanity"], (360, 504, 320), rot=make_rot(yaw=180), label="Bathroom_Vanity", mat=mats["marble"])
+    spawn_mesh(cc0_props["bleach_bottle"], (402, 492, 86.0 + 320.0), rot=make_rot(yaw=-24), label="Bathroom_Bleach", collision="NoCollision")
+    spawn_mesh(cc0_props["wooden_bucket_01"], (230, 475, 320), rot=make_rot(yaw=15), label="Bathroom_Bucket", collision="BlockAll")
     spawn_mesh(meshes["SM_SL_MirrorFrame"], (360, 535, 485), rot=make_rot(yaw=180), label="Bathroom_MirrorFrame", mat=mats["oak"])
     spawn_mesh(cube_shape, (360, 532, 485), scale=(1.36, 0.02, 1.10), label="Bathroom_MirrorGlass", mat=mats["mirror_silver"])
 
     spawn_mesh(meshes["SM_SL_MirrorFrame"], (40, 535, 485), rot=make_rot(yaw=180), label="HallB_NorthMirrorFrame", mat=mats["walnut_dark"])
     spawn_mesh(cube_shape, (40, 532, 485), scale=(1.36, 0.02, 1.10), label="HallB_NorthMirrorGlass", mat=mats["mirror_silver"])
 
-    spawn_mesh(meshes["SM_SL_BreakerBox"], (-60, -234, -155), rot=make_rot(yaw=0), label="Basement_BreakerBox", mat=mats["metal_rust"])
+    # Basement Breaker Box mounted cleanly on StairShaft West wall + industrial metal pipes (NO white plastic!)
+    spawn_mesh(meshes["SM_SL_BreakerBox"], (112, -160, -155), rot=make_rot(yaw=180), label="Basement_BreakerBox", mat=mats["metal_rust"])
+    spawn_mesh(cc0_props["metal_toolbox"], (85, -105, -299), rot=make_rot(yaw=22), label="Basement_Toolbox", collision="BlockAll")
+    spawn_mesh(cc0_props["wooden_bucket_01"], (18, -205, -299), rot=make_rot(yaw=-18), label="Basement_Bucket", collision="BlockAll")
+    spawn_mesh(cc0_props["modular_pipes"], (-320, -518, -298), rot=make_rot(yaw=0), scale=(0.68, 0.68, 0.90), label="Basement_WallPipes", mat=mats["metal_rust"], collision="BlockAll")
 
     # =========================================================
-    # 6. UNRECORD LIGHTING (ROOM-CONSTRAINED RADII -> ZERO LIGHT BLEED)
+    # 6. FOUND-FOOTAGE COOL DESATURATED LIGHTING & VOLUMETRIC FOG
     # =========================================================
     sky = level_lib.spawn_actor_from_class(unreal.SkyLight, unreal.Vector(0, 0, 900))
     sky.set_actor_label("AmbientNightSkyLight")
     slc = sky.light_component
-    slc.set_editor_property("intensity", 0.06)
+    slc.set_editor_property("intensity", 0.28)
+    slc.set_editor_property("light_color", unreal.Color(156, 168, 162, 255))
     slc.set_editor_property("cast_shadows", False)
+
+    fog = level_lib.spawn_actor_from_class(unreal.ExponentialHeightFog, unreal.Vector(0, 0, 160))
+    fog.set_actor_label("VolumetricDustFog")
+    fc = fog.component
+    fc.set_fog_density(0.0085)
+    fc.set_fog_height_falloff(0.08)
+    fc.set_fog_inscattering_color(unreal.LinearColor(0.035, 0.040, 0.038, 1.0))
+    fc.set_volumetric_fog(True)
+    fc.set_volumetric_fog_scattering_distribution(0.66)
+    fc.set_volumetric_fog_albedo(unreal.Color(148, 158, 152, 255))
+    fc.set_volumetric_fog_extinction_scale(0.45)
+    fc.set_volumetric_fog_distance(1800.0)
 
     pp = level_lib.spawn_actor_from_class(unreal.PostProcessVolume, unreal.Vector(0, 0, 0))
     pp.set_actor_label("UnrecordLookPostProcess")
     pp.set_editor_property("unbound", True)
     settings = pp.get_editor_property("settings")
     settings.set_editor_property("override_auto_exposure_bias", True)
-    settings.set_editor_property("auto_exposure_bias", -0.35)
+    settings.set_editor_property("auto_exposure_bias", 0.36)
     settings.set_editor_property("override_auto_exposure_min_brightness", True)
-    settings.set_editor_property("auto_exposure_min_brightness", 0.35)
+    settings.set_editor_property("auto_exposure_min_brightness", 0.14)
     settings.set_editor_property("override_auto_exposure_max_brightness", True)
-    settings.set_editor_property("auto_exposure_max_brightness", 4.5)
+    settings.set_editor_property("auto_exposure_max_brightness", 3.6)
     settings.set_editor_property("override_auto_exposure_speed_up", True)
     settings.set_editor_property("auto_exposure_speed_up", 10.0)
     settings.set_editor_property("override_auto_exposure_speed_down", True)
     settings.set_editor_property("auto_exposure_speed_down", 10.0)
     settings.set_editor_property("override_bloom_intensity", True)
-    settings.set_editor_property("bloom_intensity", 0.24)
+    settings.set_editor_property("bloom_intensity", 0.18)
     settings.set_editor_property("override_vignette_intensity", True)
-    settings.set_editor_property("vignette_intensity", 0.48)
+    settings.set_editor_property("vignette_intensity", 0.16)
     pp.set_editor_property("settings", settings)
 
-    shade_m = meshes["SM_SL_LampShade"]
-    warm_tungsten = (1.0, 0.72, 0.44)
-    cold_tube = (0.70, 0.86, 1.0)
-    amber_alert = (1.0, 0.38, 0.16)
+    shade_m = cc0_props["modern_ceiling_lamp_01"]
+    pale_amber_dim = (0.86, 0.84, 0.78)
+    cold_tube = (0.78, 0.86, 0.88)
+    amber_alert = (0.96, 0.52, 0.26)
 
-    # Strictly floor-contained downward SpotLights (Ground Z=248 rad<=268 -> Z_min >= -20; Upper Z=568 rad<=266 -> Z_min >= 302)
-    # Zero photons go upward above pendant Z; zero photons cross floor slabs!
-    spawn_practical_light((-250, -330, 248), warm_tungsten, 95.0, 268.0, "Bulb_Foyer", shade_m, mats["metal_steel"], pitch=-82.0, yaw=5.0, outer_cone=82.0)
-    spawn_practical_light((-350, 220, 248), warm_tungsten, 65.0, 268.0, "Bulb_Living", shade_m, mats["metal_steel"], outer_cone=82.0)
-    spawn_practical_light((10, -310, 248), warm_tungsten, 85.0, 268.0, "Bulb_HallA_South", shade_m, mats["metal_steel"], outer_cone=80.0)
-    spawn_practical_light((10, 60, 248), warm_tungsten, 68.0, 268.0, "Bulb_HallA", shade_m, mats["metal_steel"], outer_cone=80.0)
-    spawn_practical_light((90, 415, 248), warm_tungsten, 72.0, 268.0, "Bulb_Dining", shade_m, mats["metal_steel"], outer_cone=82.0)
-    spawn_practical_light((465, 360, 248), cold_tube, 125.0, 268.0, "Bulb_Kitchen", shade_m, mats["metal_nickel"], outer_cone=84.0)
-    spawn_practical_light((570, -130, 520), warm_tungsten, 65.0, 268.0, "Bulb_Stairwell", shade_m, mats["metal_steel"], outer_cone=80.0)
-    spawn_practical_light((40, 200, 568), cold_tube, 65.0, 266.0, "Bulb_HallB", shade_m, mats["metal_steel"], outer_cone=80.0)
-    spawn_practical_light((415, 415, 568), cold_tube, 85.0, 266.0, "Bulb_Bathroom", shade_m, mats["metal_nickel"], outer_cone=82.0)
-    spawn_practical_light((330, -310, 568), warm_tungsten, 65.0, 266.0, "Bulb_Study", shade_m, mats["metal_steel"], outer_cone=80.0)
-    spawn_practical_light((-350, 220, 568), warm_tungsten, 58.0, 266.0, "Bulb_Master", shade_m, mats["metal_steel"], outer_cone=80.0)
-    # Basement strictly ceiling-below (Z=-55, zero upward bleed above Z=-20 slab!)
-    spawn_practical_light((-60, -145, -75), amber_alert, 85.0, 255.0, "Bulb_BasementBreaker", pitch=-68.0, yaw=-90.0, outer_cone=72.0)
-    spawn_practical_light((-140, 120, -55), cold_tube, 95.0, 290.0, "Bulb_BasementFloodA", outer_cone=84.0)
-    spawn_practical_light((150, 220, -55), cold_tube, 95.0, 290.0, "Bulb_BasementFloodB", outer_cone=84.0)
+    # Restrained cool/neutral room ambience so flashlight beam dominates + ZERO orange wash + ZERO floor bleed!
+    spawn_practical_light((-250, -330, 248), pale_amber_dim, 44.0, 268.0, "Bulb_Foyer", shade_m, None, pitch=-82.0, yaw=5.0, outer_cone=84.0)
+    spawn_practical_light((-350, 220, 248), pale_amber_dim, 34.0, 268.0, "Bulb_Living", shade_m, None, outer_cone=84.0)
+    spawn_practical_light((10, -310, 248), pale_amber_dim, 42.0, 268.0, "Bulb_HallA_South", shade_m, None, outer_cone=84.0)
+    spawn_practical_light((10, 60, 248), pale_amber_dim, 38.0, 268.0, "Bulb_HallA", shade_m, None, outer_cone=84.0)
+    spawn_practical_light((90, 415, 248), pale_amber_dim, 54.0, 268.0, "Bulb_Dining", shade_m, None, outer_cone=84.0)
+    spawn_practical_light((465, 360, 248), cold_tube, 62.0, 268.0, "Bulb_Kitchen", shade_m, None, outer_cone=84.0)
+    spawn_practical_light((570, -130, 520), pale_amber_dim, 42.0, 268.0, "Bulb_Stairwell", shade_m, None, outer_cone=84.0)
+    spawn_practical_light((40, 200, 568), cold_tube, 44.0, 266.0, "Bulb_HallB", shade_m, None, outer_cone=84.0)
+    spawn_practical_light((415, 415, 568), cold_tube, 54.0, 266.0, "Bulb_Bathroom", shade_m, None, outer_cone=84.0)
+    spawn_practical_light((330, -310, 568), pale_amber_dim, 38.0, 266.0, "Bulb_Study", shade_m, None, outer_cone=84.0)
+    spawn_practical_light((-350, 220, 568), pale_amber_dim, 32.0, 266.0, "Bulb_Master", shade_m, None, outer_cone=84.0)
+    # Basement: warm amber breaker shimmer reflecting down onto BasementStandingWater + dim cool ceiling fill
+    spawn_practical_light((60, -160, -85), amber_alert, 145.0, 265.0, "Bulb_BasementBreaker", pitch=-68.0, yaw=0.0, outer_cone=78.0)
+    spawn_practical_light((-140, 120, -55), cold_tube, 48.0, 290.0, "Bulb_BasementFloodA", outer_cone=84.0)
+    spawn_practical_light((150, 220, -55), cold_tube, 48.0, 290.0, "Bulb_BasementFloodB", outer_cone=84.0)
 
     dust_asset = editor_asset_lib.load_asset("/Game/StarterContent/Particles/P_Ambient_Dust")
     if dust_asset:
-        for d_idx, d_loc in enumerate(((-350, -300, 140), (10, -20, 140), (360, 420, 460), (20, 160, -140))):
+        for d_idx, d_loc in enumerate(((-380, -340, 140), (-20, -140, 140), (10, 140, 140), (360, 420, 460), (20, 160, -140))):
             em = level_lib.spawn_actor_from_class(unreal.Emitter, unreal.Vector(*d_loc))
             em.set_actor_label(f"DustMotes_{d_idx}")
             psc = em.get_editor_property("particle_system_component")
