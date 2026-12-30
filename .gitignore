@@ -26,3 +26,8 @@ RawAssets/Renders/
 Content/StarterContent/
 Content/Characters/Mannequins/
 Content/ExternalCC0/
+
+# Local Visual Concept References & GPT Overpaint Targets
+ConceptTargets/**/*.png
+ConceptTargets/**/*.jpg
+ConceptTargets/**/*.webp

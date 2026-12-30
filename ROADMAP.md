@@ -228,3 +228,46 @@
 
 ### Final Phase 6 Blind Audit Gate
 - Independent `blind-audit` issues final Ship Sign-Off across Shipping build, logs, FPS verification, `.vdf` checks, screenshots, and `CHANGELOG.md`.
+
+
+---
+
+## Phase 7 — *Unrecord*/Found-Footage Photorealism, Camera Feel & Custom Entity Overhaul
+
+> Added after live Win64 player review against real found-footage / bodycam references (`ConceptTargets/References/`): fixes inverted mouse pitch, restores visceral handheld bodycam weight & roll, purges UE's `SKM_Manny_Simple` robot mannequin, swaps starter surfaces for real CC0 photo-scanned grime/plaster/terrazzo/wood PBR textures + high-poly Blender detail, and introduces a lifted muddy CMOS sensor shader with volumetric streaking dust at `60+ FPS` (`<= 16.67 ms` DX12 @ `1080p`).
+
+### Brick 7.1 — Controls Fix, Toggleable Invert-Y, Handheld Camera Inertia & DVR Clearance
+- **Deliverables:** Negated standard Y pitch in `SLPlayerCharacter::LookInput` (`Mouse Up = Look Up`) + persisted `bInvertLookY` setting in Pause UI, decoupled raw `EyeCamera->bUsePawnControlRotation` overwrite so `USLBodycamCameraComponent` drives real chest/head rotational roll (`±2.5°`), turn lag, step heave (`2.5–3.5 cm`), and heel-strike rotational kick, plus body/wall collision pull-back on `USLDvrRecorder` / Evidence Cam so door jambs cannot occlude 30% of DVR playback frames.
+- **Acceptance Criteria:** Moving mouse up pitches camera upward cleanly; walking triggers clearly visible handheld roll/bob (`0` when `bReduceHeadBob == true`); DVR playback frames stay free of doorway clipping.
+- **Verification Gate:** Automated camera-pitch polarity test (`MouseUp` -> positive look pitch), active-gait displacement/roll magnitude assertion, and live standalone launch test.
+- **KNOWN-BAD-RED:** Failing to pitch up on positive mouse Y delta, `MaxEyeRollDeg < 0.8°` during sprint when `bReduceHeadBob == false`, or DVR capture lens penetrating nearby jamb geometry fails test.
+
+### Brick 7.2 — Real CC0 Photo-Scanned 2K PBR Textures (`Poly Haven` / `AmbientCG`) & Surface Grading
+- **Deliverables:** Reproducible downloader inside `Scripts/SyncEnginePacks.ps1` fetching CC0 photo-scanned 2K PBR map sets (`Albedo`, `Normal`, `Roughness`, `AO`) into `RawAssets/Downloads/CC0/` and importing into `/Game/ExternalCC0/`: peeling cracked damp plaster, water-stained ceiling drywall, weathered dark brick & soot, worn patterned hallway terrazzo/mosaic tile, dulled faded painted trim/doors, grimy porcelain/concrete, tarnished hardware, and aged vintage portrait photography.
+- **Acceptance Criteria:** Zero plastic orange varnish, zero blank empty picture boxes, and zero flat starter textures in playable rooms; macro/micro roughness variation + corner/skirting dirt masks match `ConceptTargets/References/`.
+- **Verification Gate:** Asset material audit verifying every room actor binds `ExternalCC0` photo-scanned PBR maps (`Normal` + `Roughness` non-constant) + before/after screenshot check.
+- **KNOWN-BAD-RED:** Any playable room prop or wall retaining flat constant color / starter orange varnish material fails surface hygiene check.
+
+### Brick 7.3 — High-Poly Architectural Detail, Props, Clutter & Cool-White Torch Rig (`Blender 5.3.1` + Nanite)
+- **Deliverables:** Upgraded high-detail Blender `5.3.1` architectural/prop kit (`RawAssets/build_suburban_house_kit.py`, `Nanite`-enabled where static): thin layered beveled door architraves, carved multi-panel doors with brass hinges/handles, ceiling coving & baseboards, recessed dusty glass dome ceiling fixtures, kitchen stove pots/utensils/cabinet seams, rusted basement pipes & electrical conduit, draped tarp/cloth rubble, glass-covered framed photos, plus cool pale-blue night ambient bounce & broad cool-white (`5400K`) flashlight cone.
+- **Acceptance Criteria:** Eliminates thick boxy trim & bare rooms; visual layout preserves clean `Capsule r=30cm` nav clearances across all `11` rooms while remaining `<= 16.67 ms` (`60+ FPS`) on DX12.
+- **Verification Gate:** Nav clearance tests + side-by-side Dining/Kitchen render vs `ConceptTargets/References/GPT_DiningKitchen_Comparison.png`.
+- **KNOWN-BAD-RED:** Box doorway trim `> 12cm` thick or room nav clearance drop `< 100cm` fails architectural check.
+
+### Brick 7.4 — Always-On Bodycam CMOS Shader, Lifted Muddy Blacks & Volumetric Streaking Dust
+- **Deliverables:** Enabled lightweight scoped **Volumetric Fog** + high-velocity Niagara illuminated dust/mist streaks crossing the close flashlight beam, paired with an always-on **CMOS Found-Footage Post-Process** (`M_SL_BodycamLens` + `PostProcessVolume`): lifted muddy charcoal/olive shadow floor (eliminating pure `#000` CG black voids), shadow-weighted ISO sensor grain, soft highlight halation, chromatic fringe, subtle lens distortion, and enhanced `[RMB]` / `[R]` sensor modes.
+- **Acceptance Criteria:** Dark corners retain readable noisy CMOS shadow detail (`min luma > 0.015`, never crushed `#000`), airborne streaks appear dynamically inside flashlight cone, frame rate holds `<= 16.67 ms` (`60+ FPS`) @ `1080p`.
+- **Verification Gate:** Pixel histogram luminance-floor test on dark room captures + `CheckFrameBudget.ps1` DX12 profiling (`<= 16.67 ms`).
+- **KNOWN-BAD-RED:** Median dark-room corner luminance `< 0.005` (crushed `#000` CG black) or FPS avg `> 16.67 ms` fails visual/perf gate.
+
+### Brick 7.5 — Bespoke Sculpted & Clothed Humanoid Mimic Entity (Total Purge of `SKM_Manny_Simple`)
+- **Deliverables:** Complete removal of Unreal `SKM_Manny_Simple` across Main Menu, `ASLMimicStalker`, `SL_MirrorOnly`, `SL_PlaybackOnly`, and `SL_CamOnly`. Replace with bespoke high-detail Blender `5.3.1` rigged entity (`SKM_SL_MimicEntity` — weathered tattered trench/coat silhouette, gaunt pale shadowed hands, obscured shadowed cowl/face, subtle idle breathing twitch/neck-tilt/door-peek skeletal animations) + rebuilt `L_MainMenu` abandoned foyer security-feed backdrop.
+- **Acceptance Criteria:** Zero `SKM_Manny_Simple` or `Characters/Mannequins` assets loaded or visible anywhere in Main Menu, Gameplay, Mirror, or DVR.
+- **Verification Gate:** Recursive codebase/map asset scan confirming `0` UE Mannequin references + close-up & silhouette captures inspected alongside `04_Mimic_Doorway_Target.png` reference.
+- **KNOWN-BAD-RED:** Any map, Blueprint, or C++ file referencing `SKM_Manny_Simple` fails zero-mannequin gate (`exit 1`).
+
+### Brick 7.6 — Full Playability, Win64 Shipping Rebuild & Side-by-Side Realism Blind Audit Gate
+- **Deliverables:** Full regression suite (`25+` automation tests incl. controls & histogram gates), DX12 `1080p` profiling (`<= 16.67 ms`), re-packaged `Builds/Windows/SecondLook.exe` (Win64 Shipping `.pak`) & Dev `.pak` smoke test, updated captures (`Phase7/` & `ViralKit/`), updated `README.md`/`CHANGELOG.md`, and clean push to `origin/main`.
+- **Acceptance Criteria:** Every visual capture stands credibly beside `ConceptTargets/References/` (real decay textures, lifted CMOS blacks, volumetric torch dust, non-Manny entity, felt camera bob & fixed look pitch) with `0` errors across logs/SteamPipe checks.
+- **Verification Gate:** **Phase 7 Photorealism & Playability Blind Audit** (`PASS` only upon visual match, zero Manny verification, and live control telemetry check).
+- **KNOWN-BAD-RED:** Any visual frame still showing orange plastic trim, `#000` crushed CG blacks, inverted mouse look, or UE robot silhouette blocks Phase 7 sign-off.
