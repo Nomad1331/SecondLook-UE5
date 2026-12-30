@@ -127,7 +127,11 @@ bool FSLHouseLiveMapVerificationTest::RunTest(const FString& Parameters)
 	{
 		AActor* Actor = *It;
 		if (!Actor) continue;
+#if WITH_EDITOR
 		const FString Label = Actor->GetActorLabel();
+#else
+		const FString Label = Actor->GetName();
+#endif
 
 		if (Label == TEXT("MainStairs_Ramp"))
 		{

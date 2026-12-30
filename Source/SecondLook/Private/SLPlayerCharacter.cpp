@@ -449,9 +449,25 @@ void ASLPlayerCharacter::ToggleCrouchStealth()
 	}
 	else
 	{
+		ResetStance();
+	}
+}
+
+void ASLPlayerCharacter::ResetStance()
+{
+	bIsCrouchedStealth = false;
+	bIsSprinting = false;
+	if (GetCharacterMovement())
+	{
 		GetCharacterMovement()->MaxWalkSpeed = 210.0f;
+	}
+	if (GetCapsuleComponent())
+	{
 		GetCapsuleComponent()->SetCapsuleHalfHeight(88.0f);
-		if (EyeCamera) EyeCamera->SetRelativeLocation(FVector(0.0f, 0.0f, 68.0f));
+	}
+	if (EyeCamera)
+	{
+		EyeCamera->SetRelativeLocation(FVector(0.0f, 0.0f, 68.0f));
 	}
 }
 

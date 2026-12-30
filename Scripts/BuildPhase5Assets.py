@@ -13,6 +13,7 @@ import unreal
 asset_tools = unreal.AssetToolsHelpers.get_asset_tools()
 editor_asset_lib = unreal.EditorAssetLibrary
 level_lib = unreal.EditorLevelLibrary
+mat_lib = unreal.MaterialEditingLibrary
 level_sub = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
 actor_sub = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
 
@@ -114,6 +115,44 @@ def rebuild_main_menu_level():
     ps = level_lib.spawn_actor_from_class(unreal.PlayerStart, unreal.Vector(-260, 0, 95), make_rot(pitch=-3.0, yaw=3.0))
     ps.set_actor_label("PlayerStart_MainMenu")
 
+    # Replace legacy Phase 2 crimson cube block with an eerie dark crimson-fresnel CamOnly silhouette beside D_Living_HallA
+    cam_mat_path = "/Game/Materials/M_SL_CamOnlyCrimson"
+    if editor_asset_lib.does_asset_exist(cam_mat_path):
+        editor_asset_lib.delete_asset(cam_mat_path)
+    cam_mat = asset_tools.create_asset("M_SL_CamOnlyCrimson", "/Game/Materials", unreal.Material, unreal.MaterialFactoryNew())
+    cam_mat.set_editor_property("used_with_skeletal_mesh", True)
+    c_base = mat_lib.create_material_expression(cam_mat, unreal.MaterialExpressionConstant3Vector, -360, -80)
+    c_base.set_editor_property("constant", unreal.LinearColor(0.015, 0.005, 0.005, 1.0))
+    c_rough = mat_lib.create_material_expression(cam_mat, unreal.MaterialExpressionConstant, -360, 40)
+    c_rough.set_editor_property("r", 0.90)
+    c_fres = mat_lib.create_material_expression(cam_mat, unreal.MaterialExpressionFresnel, -380, 140)
+    c_fres.set_editor_property("exponent", 3.6)
+    c_rim = mat_lib.create_material_expression(cam_mat, unreal.MaterialExpressionConstant3Vector, -380, 240)
+    c_rim.set_editor_property("constant", unreal.LinearColor(0.45, 0.04, 0.04, 1.0))
+    c_mul = mat_lib.create_material_expression(cam_mat, unreal.MaterialExpressionMultiply, -180, 160)
+    mat_lib.connect_material_expressions(c_fres, "", c_mul, "A")
+    mat_lib.connect_material_expressions(c_rim, "", c_mul, "B")
+    mat_lib.connect_material_property(c_base, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    mat_lib.connect_material_property(c_rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    mat_lib.connect_material_property(c_mul, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    mat_lib.recompile_material(cam_mat)
+    editor_asset_lib.save_asset(cam_mat_path)
+
+    manny_sk = editor_asset_lib.load_asset("/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple")
+    idle_anim = editor_asset_lib.load_asset("/Game/Characters/Mannequins/Anims/Unarmed/MM_Idle")
+    if manny_sk:
+        cam_actor = level_lib.spawn_actor_from_class(unreal.SkeletalMeshActor, unreal.Vector(-52.0, 95.0, 2.0), make_rot(yaw=-135.0))
+        cam_actor.set_actor_label("CamOnly_HallA_Marker")
+        cam_actor.tags = [unreal.Name("SL_CamOnly")]
+        cam_actor.set_actor_hidden_in_game(True)
+        c_skc = cam_actor.skeletal_mesh_component
+        c_skc.set_skeletal_mesh_asset(manny_sk)
+        for i in range(c_skc.get_num_materials()):
+            c_skc.set_material(i, cam_mat)
+        if idle_anim:
+            c_skc.set_animation_mode(unreal.AnimationMode.ANIMATION_SINGLE_NODE)
+            c_skc.override_animation_data(idle_anim, True, True)
+
     level_sub.save_current_level()
     unreal.log("SL_PHASE5: Built atmospheric L_MainMenu corridor + Mimic silhouette.")
 
@@ -147,7 +186,7 @@ def populate_house_campaign():
     cleanup_labels = {
         "Door_Door_True_BasementExit", "Bulkhead_JambL", "Bulkhead_JambR", "Bulkhead_Header",
         "Bulb_BasementBulkhead", "Basement_CipherCrate", "Closet_SecretCrate",
-        "Living_ClueCrate", "HallB_SecretCrate",
+        "Living_ClueCrate", "HallB_SecretCrate", "CamOnly_HallA_Marker",
     }
     ev_cls = unreal.load_class(None, "/Script/SecondLook.SLEvidenceActor")
     door_cls = unreal.load_class(None, "/Script/SecondLook.SLDoorActor")
@@ -232,6 +271,44 @@ def populate_house_campaign():
         "Uncut tape in {SECRET}: bodycam firmware has been masking an extra door for 11 days.",
         is_secret=True, req_sensor=False
     )
+
+    # Replace legacy Phase 2 crimson cube block with an eerie dark crimson-fresnel CamOnly silhouette beside D_Living_HallA
+    cam_mat_path = "/Game/Materials/M_SL_CamOnlyCrimson"
+    if editor_asset_lib.does_asset_exist(cam_mat_path):
+        editor_asset_lib.delete_asset(cam_mat_path)
+    cam_mat = asset_tools.create_asset("M_SL_CamOnlyCrimson", "/Game/Materials", unreal.Material, unreal.MaterialFactoryNew())
+    cam_mat.set_editor_property("used_with_skeletal_mesh", True)
+    c_base = mat_lib.create_material_expression(cam_mat, unreal.MaterialExpressionConstant3Vector, -360, -80)
+    c_base.set_editor_property("constant", unreal.LinearColor(0.015, 0.005, 0.005, 1.0))
+    c_rough = mat_lib.create_material_expression(cam_mat, unreal.MaterialExpressionConstant, -360, 40)
+    c_rough.set_editor_property("r", 0.90)
+    c_fres = mat_lib.create_material_expression(cam_mat, unreal.MaterialExpressionFresnel, -380, 140)
+    c_fres.set_editor_property("exponent", 3.6)
+    c_rim = mat_lib.create_material_expression(cam_mat, unreal.MaterialExpressionConstant3Vector, -380, 240)
+    c_rim.set_editor_property("constant", unreal.LinearColor(0.45, 0.04, 0.04, 1.0))
+    c_mul = mat_lib.create_material_expression(cam_mat, unreal.MaterialExpressionMultiply, -180, 160)
+    mat_lib.connect_material_expressions(c_fres, "", c_mul, "A")
+    mat_lib.connect_material_expressions(c_rim, "", c_mul, "B")
+    mat_lib.connect_material_property(c_base, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    mat_lib.connect_material_property(c_rough, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    mat_lib.connect_material_property(c_mul, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    mat_lib.recompile_material(cam_mat)
+    editor_asset_lib.save_asset(cam_mat_path)
+
+    manny_sk = editor_asset_lib.load_asset("/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple")
+    idle_anim = editor_asset_lib.load_asset("/Game/Characters/Mannequins/Anims/Unarmed/MM_Idle")
+    if manny_sk:
+        cam_actor = level_lib.spawn_actor_from_class(unreal.SkeletalMeshActor, unreal.Vector(-52.0, 95.0, 2.0), make_rot(yaw=-135.0))
+        cam_actor.set_actor_label("CamOnly_HallA_Marker")
+        cam_actor.tags = [unreal.Name("SL_CamOnly")]
+        cam_actor.set_actor_hidden_in_game(True)
+        c_skc = cam_actor.skeletal_mesh_component
+        c_skc.set_skeletal_mesh_asset(manny_sk)
+        for i in range(c_skc.get_num_materials()):
+            c_skc.set_material(i, cam_mat)
+        if idle_anim:
+            c_skc.set_animation_mode(unreal.AnimationMode.ANIMATION_SINGLE_NODE)
+            c_skc.override_animation_data(idle_anim, True, True)
 
     level_sub.save_current_level()
     unreal.log("SL_PHASE5: Populated 4-Act Evidence clues + True Basement Bulkhead in L_SuburbanHouse.")

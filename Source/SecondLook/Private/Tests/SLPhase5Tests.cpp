@@ -14,9 +14,11 @@
 #include "SLSaveSystem.h"
 #include "SLTypes.h"
 
+#include "Components/CapsuleComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/WorldSettings.h"
 #include "HAL/PlatformTime.h"
 
@@ -362,6 +364,10 @@ bool FSLPlaythroughSoakAndRetryCyclesTest::RunTest(const FString& Parameters)
 			TestFalse(TEXT("Secret actor reset cleanly"), EvSec->bCollected);
 			TestFalse(TEXT("Sensor usage reset cleanly"), Player->bHasUsedSensorThisRun);
 			TestFalse(TEXT("Crouch stance reset cleanly"), Player->bIsCrouchedStealth);
+			TestTrue(TEXT("Walk speed reset to 210 after crouch"),
+				FMath::IsNearlyEqual(Player->GetCharacterMovement()->MaxWalkSpeed, 210.0f, 0.5f));
+			TestTrue(TEXT("Capsule height reset to 88 after crouch"),
+				FMath::IsNearlyEqual(Player->GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight(), 88.0f, 0.5f));
 			TestEqual(TEXT("Stalker reset to DormantObserve"), Stalker->CurrentState, ESLMimicState::DormantObserve);
 		}
 		const double ElapsedSec = FPlatformTime::Seconds() - StartSec;

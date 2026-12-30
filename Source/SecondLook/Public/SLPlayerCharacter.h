@@ -95,6 +95,9 @@ public:
 	void ToggleCrouchStealth();
 
 	UFUNCTION(BlueprintCallable, Category = "SecondLook|Actions")
+	void ResetStance();
+
+	UFUNCTION(BlueprintCallable, Category = "SecondLook|Actions")
 	void StartSprint();
 
 	UFUNCTION(BlueprintCallable, Category = "SecondLook|Actions")

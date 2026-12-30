@@ -42,7 +42,7 @@ namespace
 			}
 
 			OutTitle = TEXT("SECOND LOOK");
-			OutSubtitle = FString::Printf(TEXT("ANALOG PERCEPTION HORROR   //   SEED %d   //   RUNS COMPLETED: %d"),
+			OutSubtitle = FString::Printf(TEXT("BODYCAM HORROR  |  SEED %d  |  RUNS: %d"),
 				GM->SaveState.RunSeed, GM->SaveState.RunsCompleted);
 			OutActionIds.Add(TEXT("NewInvestigation"));
 			OutLabels.Add(TEXT("NEW INVESTIGATION"));
@@ -186,7 +186,7 @@ FSLHudLayoutSnapshot ASLHUD::ComputeMenuVariantLayout(
 		FVector2D(ViewW * 0.5f + BarW * 0.5f, BarTop + BarH));
 
 	const int32 SafeBtns = FMath::Max(1, ButtonCount);
-	const float PanelW = FMath::Min(640.0f * Scale, ViewW - MarginX * 2.0f);
+	const float PanelW = FMath::Min(FMath::Max(640.0f * Scale, 580.0f), ViewW - MarginX * 2.0f);
 	const float DesiredH = (156.0f + SafeBtns * 58.0f) * Scale;
 	const float PanelH = FMath::Min(DesiredH, ViewH - MarginY * 2.0f);
 	const FVector2D PanelMin(ViewW * 0.5f - PanelW * 0.5f, ViewH * 0.5f - PanelH * 0.5f);

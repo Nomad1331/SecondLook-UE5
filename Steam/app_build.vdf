@@ -1,0 +1,14 @@
+// SteamPipe App Build Script for Second Look (Placeholder Spacewar AppID 480 / DepotID 481)
+// Replace AppID and DepotID with your Steamworks partner IDs before uploading with steamcmd.
+"AppBuild"
+{
+	"AppID"        "480"
+	"Desc"         "Second Look 1.0.0 Win64 Shipping Build"
+	"ContentRoot"  "..\Builds\Windows\"
+	"BuildOutput"  "..\Saved\SteamPipeOutput\"
+	"Preview"      "1"
+	"Depots"
+	{
+		"481" "depot_build_win64.vdf"
+	}
+}

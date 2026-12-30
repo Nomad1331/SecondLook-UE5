@@ -200,7 +200,7 @@
 
 ---
 
-## Phase 6 — Shipping Optimization, Multi-Res QA, SteamPipe Prep & Marketing Capture Kit
+## Phase 6 — Shipping Optimization, Multi-Res QA, SteamPipe Prep & Marketing Capture Kit *(Complete — Ship Ready)*
 
 ### Brick 6.1 — Multi-Resolution UI & Accessibility Verification Sweep
 - **Deliverables:** Captures at `1280x720`, `1920x1080`, `2560x1080` across Main Menu, Eye-View, Evidence Cam, DVR Scrub, and Pause UI.

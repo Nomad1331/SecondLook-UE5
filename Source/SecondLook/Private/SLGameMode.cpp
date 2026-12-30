@@ -122,12 +122,7 @@ void ASLGameMode::ResetRunForRetry()
 			Player->SetEvidenceCamRaised(false);
 			Player->SetDvrScrubActive(false);
 			Player->bHasUsedSensorThisRun = false;
-			Player->StopSprint();
-			if (Player->bIsCrouchedStealth)
-			{
-				Player->UnCrouch();
-				Player->bIsCrouchedStealth = false;
-			}
+			Player->ResetStance();
 			Player->bFlashlightOn = !bIsMainMenu;
 			if (Player->Flashlight)
 			{
